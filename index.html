@@ -398,7 +398,7 @@ details.fh{display:block}details.fh summary{cursor:pointer}
 </main>
 <div id="layer"></div>
 <script>window.__fbListo=new Promise(r=>{window.__fbResolver=r});window.__preListo=new Promise(r=>{window.__preResolver=r})</script>
-<script type="module" src="fb.js?v=29nov-v209"></script>
+<script type="module" src="fb.js?v=29nov-v210"></script>
 <script>
 const DIAS=["Lunes","Martes","Miércoles","Jueves","Viernes"];
 const HORAS=["10-11","11-12","3-4","4-5","5-6","6-7","7-8","8-9","9-10"];
@@ -1244,7 +1244,7 @@ function idPorNombre(n){n=n.replace(/\s+/g," ").trim().toUpperCase();for(const [
 
 
 /* ---------- vistas ---------- */
-const APP_VER="29nov-v209";
+const APP_VER="29nov-v210";
 /* Desplegables (<details>): la app vuelve a dibujar la pantalla cada vez que llegan datos, y se cerraban solos. Se recuerda lo que
    la usuaria abre o cierra (por el texto del título, sin números) y se respeta al volver a dibujar (08/11/2026). */
 const DET={};const detKey=d=>{const sm=d.querySelector("summary");return sm?sm.textContent.replace(/[\d.,€]+/g,"").replace(/\s+/g," ").trim().slice(0,60):""};
@@ -3799,7 +3799,7 @@ function noCuadra0(a,mes){
   const okPr=(imp,precio)=>{imp=+imp;if(pr&&Math.abs(imp-Math.round(precio*pr.f*100)/100)<=0.5)return true;
     if(!primer||!nS||!(imp<precio))return false;for(let q=1;q<4*nS;q++)if(Math.abs(imp-Math.round(precio*q/(4*nS)*100)/100)<=0.05)return true;return false};
   const cursos=(S.argos&&S.argos.cursos)||[];
-  if(mu){const r=rs[0];if(r.importe!=null&&Math.abs(+r.importe-mu.cuota)>0.5&&!okPr(r.importe,mu.cuota))out.push({t:"tarifa",k:`tarifa|${mu.nombres}|${(+r.importe).toFixed(2)}`,txt:`Recibo ${r.numero||""} de ${eur(+r.importe)}; sus cursos (${mu.nombres}) suman ${eur(mu.cuota)}`})}
+  if(mu){const r=rs[0];if(mu.cuota!=null&&r.importe!=null&&Math.abs(+r.importe-mu.cuota)>0.5&&!okPr(r.importe,mu.cuota))out.push({t:"tarifa",k:`tarifa|${mu.nombres}|${(+r.importe).toFixed(2)}`,txt:`Recibo ${r.numero||""} de ${eur(+r.importe)}; sus cursos (${mu.nombres}) suman ${eur(mu.cuota)}`})}
   else for(const r of rs){const c=cursos.find(x=>x.nombre===r.curso);if(c&&c.cuota&&r.importe!=null&&Math.abs(+r.importe-c.cuota)>0.5&&!okPr(r.importe,c.cuota))
     out.push({t:"tarifa",k:`tarifa|${r.curso}|${(+r.importe).toFixed(2)}`,txt:`Recibo ${r.numero||""} de ${eur(+r.importe)}; la tarifa de «${r.curso}» es ${eur(c.cuota)}`})}
   const ins=ultimaIns(a);if(ins&&ins.importe){const tot=rs.reduce((s,r)=>s+(+r.importe||0),0),p=+ins.importe;
@@ -4316,8 +4316,8 @@ function esReciboExtra(a,r){if(!r)return false;if(r.serie==="HX"||r.extra)return
    la cuota de todos */
 function reciboMulti(a,r){const ms=(a&&a.argos==="activo"&&a.matriculas)||[];if(ms.length<2||!r||!ms.some(m=>m.curso===r.curso))return null;
   const cursos=(S.argos&&S.argos.cursos)||[];let h=0,c=0;for(const m of ms){const hh=horasDeCurso(m.curso);if(hh==null)return null;h+=hh;
-    const q=(cursos.find(x=>x.nombre===m.curso)||{}).cuota;const qq=q!=null?q:m.cuota;if(qq==null)return null;c+=+qq}
-  return {h,cuota:Math.round(c*100)/100,nombres:ms.map(m=>m.curso).join(" + ")}}
+    const q=(cursos.find(x=>x.nombre===m.curso)||{}).cuota;const qq=q!=null?q:m.cuota;if(qq==null||c==null)c=null;else c+=+qq}
+  return {h,cuota:c==null?null:Math.round(c*100)/100,nombres:ms.map(m=>m.curso).join(" + ")}}
 function horasRecibos(a){const ms=[...new Set((a.recibos||[]).filter(r=>r.curso&&!esReciboExtra(a,r)).map(r=>String(r.emitido).slice(0,7)))].sort();const mes=ms.pop();if(!mes)return null;
   {const l=a.recibos.filter(r=>String(r.emitido).startsWith(mes)&&!esReciboExtra(a,r)),mu=l.length===1?reciboMulti(a,l[0]):null;if(mu)return {h:mu.h,mes}}
   let t=0;for(const r of a.recibos.filter(r=>String(r.emitido).startsWith(mes)&&!esReciboExtra(a,r))){const h=horasDeCurso(r.curso);if(h==null)return null;t+=h}return {h:t,mes}}
@@ -5418,7 +5418,7 @@ function onLink(){
   if(S.esDir)arrancarDireccion(db);else arrancarCuenta(db,user);
 })();
 </script>
-<script src="gestion.js?v=29nov-v209"></script>
+<script src="gestion.js?v=29nov-v210"></script>
 
 
 </body></html>

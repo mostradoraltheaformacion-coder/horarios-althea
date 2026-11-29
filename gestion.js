@@ -3106,7 +3106,10 @@ async function actualizarDesdeCursos(file){setStatus("Leyendo el listado…");
        si solo hay uno (Enzo: «Enzo Gómez» en la app, con los dos apellidos en Argos). Antes pasaba a «baja en Argos» */
     const palsN=v=>String(v||"").toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").split(/[^A-Z]+/).filter(w=>w.length>1);
     const alW=[...S.alumnos].map(([id,a])=>[id,palsN(a.nombre)]).filter(([,w])=>w.length>=2);
-    const parecido=nom=>{const w=new Set(palsN(nom)),l=alW.filter(([,aw])=>aw.every(x=>w.has(x))).map(([id])=>id);return l.length===1?l:[]};
+    /* 29/11/2026: si salen varias fichas parecidas, vale la única que no esté de baja (o, si no, la única activa en Argos) */
+    const parecido=nom=>{const w=new Set(palsN(nom));let l=alW.filter(([,aw])=>aw.every(x=>w.has(x))).map(([id])=>id);if(l.length<=1)return l;
+      const vivas=l.filter(id=>!(S.alumnos.get(id)||{}).baja);if(vivas.length===1)return vivas;
+      const act=(vivas.length?vivas:l).filter(id=>(S.alumnos.get(id)||{}).argos==="activo");return act.length===1?act:[]};
     for(const c of C)for(const x of c.altas){let ids=M.get(sinEsp(x.nom))||[];if(!ids.length)ids=parecido(x.nom);
       if(ids.length!==1){if(x.activa&&!((S.argos&&S.argos.ign)||[]).includes(sinEsp(x.nom)))sinFicha.set(sinEsp(x.nom),{nom:x.nom,curso:c.nombre});continue}
       const o=por.get(ids[0])||{act:[],todas:0};o.todas++;if(x.activa)o.act.push({codigo:c.codigo,curso:c.nombre,cuota:c.cuota,cobro:c.cobro||"",alta:x.alta});por.set(ids[0],o)}
@@ -3132,11 +3135,17 @@ async function aplicarCursosArgos(){const P=S.arPend;if(!P)return;const {cambios
     setStatus(ko?"Sin guardar":"Guardado");render();toast(ko?`${ko} alumnos sin guardar: vuelve a subirlo`:`Cuadre con Argos actualizado: ${cambios.length} alumnos cambiados`)}
   catch(e){console.error(e);setStatus("Sin guardar");toast("No se ha podido guardar. Inténtalo de nuevo.")}}
 function vArPend(){const P=S.arPend;if(!P)return "";
+  /* 29/11/2026: un listado incompleto (filtrado o con páginas de menos: 11 cursos y 24 altas en vez de ~60 y ~135) daba de baja a casi todos.
+     Si pasarían a baja muchos (más de 10 y más del 25 % de los activos), aviso en rojo y hay que confirmar */
+  const activos=[...S.alumnos.values()].filter(a=>a&&a.argos==="activo").length,raro=P.aBaja>10&&P.aBaja>activos*0.25;
+  if(raro)return `<div class="aviso pend" style="display:block;margin-bottom:12px;border-color:var(--bad)"><b style="color:var(--bad)">Este listado parece incompleto.</b> Solo trae <b>${P.n} cursos y ${P.act} altas activas</b>, y con él <b>${P.aBaja} de tus ${activos} alumnos activos</b> pasarían a «baja en Argos».<br>
+    Seguramente se descargó con un filtro puesto (un curso, una profesora, unas fechas) o le faltan páginas. En Argos, quita los filtros y descarga el listado de <b>todos los cursos</b> otra vez.
+    <div class="petbtns" style="margin-top:8px"><button class="btn small primary" data-act="arno">Cancelar (recomendado)</button><button class="btn small" data-act="arok" data-forzar="1">Actualizar igualmente</button></div></div>`;
   return `<div class="aviso info" style="display:block;margin-bottom:12px"><b>Listado de cursos de Argos leído:</b> ${P.n} cursos · ${P.act} altas activas.<br>
     Se actualizan <b>${P.cambios.length} alumnos</b>: ${P.aBaja} pasan a baja en Argos${P.bajas.length?` (${P.bajas.map(esc).join(", ")})`:""} y ${P.aActivo} pasan a activos.${P.sinFicha.length?` ${P.sinFicha.length} altas activas no tienen ficha en la app.`:""}
     <div class="petbtns" style="margin-top:8px"><button class="btn small primary" data-act="arok">Actualizar</button><button class="btn small" data-act="arno">Cancelar</button></div></div>`}
 document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-act]");if(!t||S.role!=="dir"||S.pv)return;
-  if(t.dataset.act==="arok"){t.disabled=true;aplicarCursosArgos()}else if(t.dataset.act==="arno"){S.arPend=null;render()}});
+  if(t.dataset.act==="arok"){if(t.dataset.forzar&&!confirm("¿Seguro? Muchos alumnos pasarán a «baja en Argos». Solo si el listado está completo."))return;t.disabled=true;aplicarCursosArgos()}else if(t.dataset.act==="arno"){S.arPend=null;render()}});
 document.addEventListener("toggle",e=>{if(e.target&&e.target.id==="ar-sin")S.arSinOpen=e.target.open},true);
 document.addEventListener("change",e=>{const t=e.target;if(t&&t.id==="ar-cursos"){const f=t.files&&t.files[0];t.value="";if(f&&S.role==="dir"&&!S.pv)actualizarDesdeCursos(f)}});
 

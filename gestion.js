@@ -3084,20 +3084,25 @@ async function crearReciboApp(aid,concepto,importe,extra){const a=S.alumnos.get(
    en cualquier orden de nombre y apellidos). Se actualiza alumnos.argos ("activo" si tiene alguna alta activa; "baja" si solo
    tiene altas cerradas o ya no aparece) y alumnos.matriculas (solo las activas), y config/argos {importado, cursos}.
    ============================================================================================ */
-function leerCursosArgos(pags){const out=[];let cur=null,modo="",esperaNom=false;
+function leerCursosArgos(pags){const out=[];let cur=null,modo="",esperaNom=false,buf=[];
+  /* 29/11/2026: el PDF de Argos es la tabla impresa desde el navegador y las celdas se «corren»: en unas páginas la fila va bien
+     (alta, baja, activa, apellidos, nombre), en otras empieza por el nombre, o por la baja y acaba con el alta de la fila siguiente.
+     Por eso las altas no se leen línea a línea: se juntan todas las del curso en una sola tira y se parten por el patrón
+     «alta [baja] Sí|No apellidos nombre». Así cada nombre va con sus fechas aunque la línea impresa las mezcle
+     (Manuela Marín salía activa con el alta de María Marín Domínguez). */
+  const cierra=()=>{if(cur&&buf.length){const t=buf.join(" ").replace(/\s+/g," ");const re=/(\d\d\/\d\d\/\d{4})\s+(?:(\d\d\/\d\d\/\d{4})\s+)?(S[ií]|No)\s+(.+?)(?=\s+\d\d\/\d\d\/\d{4}(?:\s|$)|$)/g;let m;
+    while((m=re.exec(t))){const nom=m[4].replace(/\b(S[ií]|No)\b/g,"").replace(/\s+/g," ").trim();if(!nom)continue;const baja=m[2]?isoES(m[2]):"";
+      cur.altas.push({alta:isoES(m[1]),baja,activa:/^S/.test(m[3])&&!(baja&&baja<=todayISO()),nom})}}buf=[]};
   for(const l0 of pags.flat()){const l=arreglaArgos(l0);if(!l)continue;let m;
-    if((m=l.match(/^C[oó]digo\s+(\S+)(?:\s+Nombre)?/))){cur={codigo:m[1],nombre:"",cobro:"",cuota:null,altas:[]};out.push(cur);modo="";esperaNom=true;continue}
+    if((m=l.match(/^C[oó]digo\s+(\S+)(?:\s+Nombre)?/))){cierra();cur={codigo:m[1],nombre:"",cobro:"",cuota:null,altas:[]};out.push(cur);modo="";esperaNom=true;continue}
     if(!cur)continue;
     if(esperaNom){if(!/^(F\.|Capac|Datos)/.test(l)){cur.nombre=l;esperaNom=false;continue}esperaNom=false}
     if(/^Importes facturables/i.test(l)){modo="imp";continue}
     if(/^Altas en curso/i.test(l)){modo="altas";continue}
-    if(/^Cantidad\s+\d+/i.test(l)){modo="";continue}
+    if(/^Cantidad\s+\d+/i.test(l)){if(modo==="altas")cierra();modo="";continue}
     if(modo==="imp"&&cur.cuota==null&&(m=l.match(/^(.*?)\s+([A-ZÁÉÍÓÚÑ]+)\s+(\d+,\d\d)\s+(-?[\d.]+,\d\d)$/))){cur.cobro=m[2];cur.cuota=vtNum(m[4]);continue}
-    if((m=l.match(/^(\d\d\/\d\d\/\d{4})\s+(?:(\d\d\/\d\d\/\d{4})\s+)?(S[ií]|No)\s+(.+)$/))){{const baja=m[2]?isoES(m[2]):"";/* con fecha de baja de hoy o anterior cuenta como baja, aunque Argos aún diga «Sí» */cur.altas.push({alta:isoES(m[1]),baja,activa:/^S/.test(m[3])&&!(baja&&baja<=todayISO()),nom:m[4]})}}
-    /* 29/11/2026: en algunas páginas Argos pone primero el nombre y después las fechas («ORTIZ GARCIA CRISTINA 07/09/2026 Sí»):
-       se perdían 16 altas activas (Cristina Ortiz en PRIMARIA 2H/SEMANA, entre otras) */
-    else if(modo==="altas"&&(m=l.match(/^(.*?[A-Za-zÁÉÍÓÚÑáéíóúñ].*?)\s+(\d\d\/\d\d\/\d{4})\s+(?:(\d\d\/\d\d\/\d{4})\s+)?(S[ií]|No)$/))){const baja=m[3]?isoES(m[3]):"";cur.altas.push({alta:isoES(m[2]),baja,activa:/^S/.test(m[4])&&!(baja&&baja<=todayISO()),nom:m[1]})}}
-  return out}
+    if(modo==="altas"){if(/^F\.\s*Alta|Apellidos|https?:|argosgalaica|^\d+\s*\/\s*\d+$|\d\d\/\d\d\/\d\d,/i.test(l))continue;buf.push(l)}}
+  cierra();return out}
 /* nombre de Argos («APELLIDOS NOMBRE», a veces con espacios de más) → alumno de la app (nombre en cualquier orden) */
 function mapaNombres(){const m=new Map(),al=(S.argos&&S.argos.alias)||{};for(const [k,id] of Object.entries(al))if(S.alumnos.has(id))m.set(k,[id]);
   for(const [id,a] of S.alumnos){const w=String(a.nombre||"").trim().split(/\s+/).filter(Boolean);for(let k=0;k<w.length;k++){const key=sinEsp([...w.slice(k),...w.slice(0,k)].join(""));const l=m.get(key)||[];if(!l.includes(id))l.push(id);m.set(key,l)}}

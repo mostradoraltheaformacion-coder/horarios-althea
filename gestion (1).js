@@ -695,7 +695,7 @@ const CATS=[["tpv","Cobros con tarjeta (TPV)","i"],["bizum","Cobros por Bizum","
   ["nominas","Nóminas","g"],["ssaut","Seguridad Social autónomo","g"],["ssemp","Seguridad Social empleadas","g"],["comis","Comisiones bancarias","g"],
   ["sumin","Suministros (luz, gas, agua)","g"],["telef","Teléfono e internet","g"],["matofi","Material de oficina","g"],["matdid","Material didáctico","g"],
   ["asesoria","Asesoría","g"],["seguros","Seguros","g"],["cuotas","Cuotas profesionales","g"],["alquiler","Alquiler y renting","g"],["impuestos","Impuestos y tasas","g"],
-  ["software","Programas y suscripciones","g"],["manten","Mantenimiento y limpieza","g"],["formacion","Formación","g"],["otrosg","Otros gastos","g"],
+  ["software","Programas y suscripciones","g"],["manten","Mantenimiento y limpieza","g"],["formacion","Formación","g"],["activ","Actividades y salidas con alumnos","g"],["otrosg","Otros gastos","g"],
   ["deposito","Depósito de caja en banco","x"],["cambio","Cambio en monedas y movimientos internos de caja","x"],["nodeduc","No deducible (no entra en resultados)","x"],["traspaso","Traspaso entre cuentas","x"],["noact","No es de la actividad","x"],["pend","Pendiente de clasificar","p"]];
 const CAT=Object.fromEntries(CATS.map(([k,l,t])=>[k,{l,t}]));
 const catTxt=k=>(CAT[k]||CAT.pend).l,catTipo=k=>(CAT[k]||CAT.pend).t;
@@ -738,7 +738,7 @@ function leerExtracto(filas){
    del banco siempre, aunque la asesoría aceptara el extracto). Antes de esta versión había un solo hueco (just): si se adjuntó
    a mano (sin jf, es decir, no vino de la subida en bloque) en una categoría que pide factura, se toma como la factura. */
 const DOC_REQ={nominas:"nomina",ssemp:"tc",asesoria:"factura",sumin:"factura",telef:"factura",matofi:"factura",matdid:"factura",
-  cuotas:"factura",alquiler:"factura",software:"factura",manten:"factura",formacion:"factura",otrosg:"factura"};
+  cuotas:"factura",alquiler:"factura",software:"factura",manten:"factura",formacion:"factura",activ:"factura",otrosg:"factura"};
 const DOC_TXT={factura:"Factura",nomina:"Nómina",tc:"TC1 (Seg. Social)",poliza:"Recibo o póliza",modelo:"Modelo",otro:"Documento"};
 /* Los seguros no emiten factura (07/11/2026): basta el justificante; se puede adjuntar la póliza o el recibo del seguro.
    Lo que pide cada categoría se puede cambiar en Gastos («Qué documento pide cada categoría»): config/banco.docReq = {cat: tipo | ""}. */
@@ -775,6 +775,9 @@ function vDocsMov(m,t){const {j,d}=docsMov(m),f=faltas(m),k=`${esc(m.mes)}|${esc
     :`<span class="row" style="gap:4px;padding:0;border:0;min-height:0">${hueco("d",d,dt,f.d,`${dt} del proveedor`)}${f.d?`<button class="btn small" data-gb="sinfac" data-k="${k}" title="Es deducible pero no tiene factura: deja de avisar en este y en los próximos de este proveedor">No hay</button>`:""}</span>`;
   return `<span style="display:flex;flex-direction:column;gap:3px;align-items:flex-start">${verJ?hueco("j",j,"Justificante",f.j,"Justificante de pago descargado del banco"):""}${dHueco}</span>`}
 const faltaTxt=m=>{const f=faltas(m),dt=minus(DOC_TXT[docReq(m)]||"Factura");return f.j&&f.d?`faltan ${dt} y justificante`:f.d?`falta ${dt}`:f.j?"falta justificante":""};
+/* 28/11/2026: fecha de un movimiento del banco. Es la fecha de operación, salvo si es posterior a hoy y la de valor no: el Sabadell pone
+   a los ingresos del cajero en fin de semana la operación del lunes siguiente (ingreso del sábado 28/11: operación 30/11, valor 28/11) */
+const fMov=m=>{const o=m.fo||"",v=m.fv||"",h=todayISO();return o&&o>h&&v&&v<=h?v:(o||v)};
 const movsTodos=()=>{const l=[];for(const d of GB.docs)for(const [id,m] of Object.entries(d.movs||{}))if(!m.anul)l.push({...m,id,mes:d.id});return l};
 /* Apuntes manuales de la caja → Gastos (08/11/2026). Cada apunte (desde la fecha en que cuenta la app) pasa a banco/<mes> como un
    movimiento de la cuenta «caja» (id "caja-<id del apunte>"), con la categoría de su concepto o la que se aprendió. Allí se adjunta
@@ -822,7 +825,7 @@ function cobradoMes(mes){const o={tarjeta:0,bizum:0,transferencia:0,efectivo:0,b
    cobros de alumnos. Lo que entra en el banco por TPV, Bizum, transferencia o cajero NO se suma: es el mismo dinero (sirve para cuadrar). */
 /* Sin listado de Argos en ese mes (meses antiguos del extracto): lo cobrado se toma de lo que entró en el banco (07/11/2026),
    para que el resultado no salga como si no hubiera ingresos. */
-function ingresosActividad(mes,movs){const co=cobradoMes(mes),bk=k=>r2((movs||[]).filter(m=>m.cat===k).reduce((s,m)=>s+m.importe,0)),banco=!co.n;
+function ingresosActividad(mes,movs){const co=cobradoMes(mes),bk=k=>r2((movs||[]).filter(m=>m.cat===k&&(k!=="deposito"||m.cuenta!=="caja")).reduce((s,m)=>s+m.importe,0)),banco=!co.n;
   const formas=banco?[["Tarjeta (TPV), según el banco",bk("tpv")],["Bizum, según el banco",bk("bizum")],["Transferencias, según el banco",bk("transf")],["Efectivo ingresado en el cajero",bk("deposito")]].filter(x=>x[1])
     :COBRO_FORMAS.map(([k,l])=>[l,r2(co[k])]).filter(x=>x[1]);
   const cobrado=r2(formas.reduce((s,x)=>s+x[1],0)),otrosBanco=r2((movs||[]).filter(m=>m.cat==="otrosing").reduce((s,m)=>s+m.importe,0));
@@ -830,11 +833,11 @@ function ingresosActividad(mes,movs){const co=cobradoMes(mes),bk=k=>r2((movs||[]
 /* Efectivo por semanas (lunes a domingo, dentro del mes): cobrado en contado según Argos frente a lo ingresado en el cajero
    (fecha operativa del banco). «Sin ingresar» es lo acumulado del mes que todavía no ha ido al banco. */
 const lunesSem=f=>{const k=new Date(f+"T12:00:00").getDay();return sumaDias(f,-((k+6)%7))};
-function semanasEfectivo(mes){const co=cobradoMes(mes),deps=movsTodos().filter(m=>m.cat==="deposito"&&String(m.fo||m.fv).startsWith(mes));
+function semanasEfectivo(mes){const co=cobradoMes(mes),deps=movsTodos().filter(m=>m.cat==="deposito"&&m.cuenta!=="caja"&&String(fMov(m)).startsWith(mes));
   const fin=isoDe(new Date(+mes.slice(0,4),+mes.slice(5,7),0)),sem=[];
   for(let d=mes+"-01";d<=fin;d=sumaDias(d,7-((new Date(d+"T12:00:00").getDay()+6)%7))){const h=sumaDias(lunesSem(d),6),hasta=h>fin?fin:h;
     const cob=r2(Object.entries(co.dias).filter(([k])=>k>=d&&k<=hasta).reduce((s,[,v])=>s+v,0));
-    const ds=deps.filter(m=>{const f=m.fo||m.fv;return f>=d&&f<=hasta}),ing=r2(ds.reduce((s,m)=>s+m.importe,0));
+    const ds=deps.filter(m=>{const f=fMov(m);return f>=d&&f<=hasta}),ing=r2(ds.reduce((s,m)=>s+m.importe,0));
     sem.push({desde:d,hasta,cob,ing,nIng:ds.length})}
   let ac=0;for(const w of sem){ac=r2(ac+w.cob-w.ing);w.acum=ac}
   return {sem,cob:r2(co.efectivo),ing:r2(deps.reduce((s,m)=>s+m.importe,0)),sinIng:ac}}
@@ -916,7 +919,7 @@ function vGastos(){
     <span class="note" style="font-variant-numeric:tabular-nums;min-width:62px">${fmtFecha(m.fv)}<br>${esc(ctaTxt(m.cuenta))}</span>
     <span class="grow" style="white-space:normal;flex-basis:240px">${esc(m.concepto)}${m.ordenante||m.obs?`<br><span class="note">${esc(titulo(String(m.ordenante||"").toLowerCase()))}${m.obs?` · «${esc(m.obs)}»`:""}</span>`:""}${m.nota?`<br><span class="note">«${esc(m.nota)}»</span>`:""}${vTpvOps(m)}${vEnlaceCobro(m)}${m.auto&&m.cat!=="pend"?` <span class="note" title="Clasificado automáticamente">· auto</span>`:""}${(()=>{/* 15/11/2026: el alquiler con retención lo dice también aquí, con la base y la retención de ese pago */
       if(m.cat!=="alquiler"||m.importe>=0)return "";const x=alqCfg()[claveMov(m.concepto)];
-      if(!x)return ` <button class="btn small" data-im="alqsi" data-c="${esc(claveMov(m.concepto))}" title="Es un alquiler con retención de IRPF (modelo 115)" style="margin-left:4px">¿Lleva retención?</button>`;
+      if(!x)return alqNo()[claveMov(m.concepto)]?` <span class="note" style="margin-left:4px">sin retención <button class="linkbtn" data-im="alqdeshacer" data-c="${esc(claveMov(m.concepto))}" title="Volver a preguntar">deshacer</button></span>`:` <span class="note" style="margin-left:4px">¿Lleva retención?</span> <button class="btn small" data-im="alqsi" data-c="${esc(claveMov(m.concepto))}" title="Es un alquiler de local con retención de IRPF (modelo 115)">Sí</button> <button class="btn small" data-im="alqnolleva" data-c="${esc(claveMov(m.concepto))}" title="No lleva retención (renting, alquiler a una empresa…): no volverá a preguntar">No</button>`;
       const iva=+x.iva||0,ret=+x.ret||0,base=r2(-m.importe/(1+iva/100-ret/100));
       return `<br><span class="badge b-si" title="Pagado = base + IVA − retención. Sale en el Informe del mes → Retenciones del alquiler (modelo 115)">con retención</span> <span class="note">base ${eur(base)} · IVA ${eur(r2(base*iva/100))} (${iva} %) · retención ${eur(r2(base*ret/100))} (${ret} %), que se ingresa a Hacienda en el modelo 115</span>`})()}</span>
     <b style="font-variant-numeric:tabular-nums;min-width:90px;text-align:right;color:var(${m.importe>=0?"--ok":"--ink"})">${eurS(m.importe)}${necesitaJust(m)?`<br><span class="badge b-pend" style="font-weight:600">${faltaTxt(m)}</span>`:""}</b>
@@ -1114,7 +1117,7 @@ document.addEventListener("input",e=>{const t=e.target;if(t&&t.id==="gb-enlq"&&g
   if(t&&t.id==="gb-q"&&gbVer()){GB.q=t.value;clearTimeout(GB.qt);GB.qt=setTimeout(()=>{render();const i=$("#gb-q");if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},250)}});
 document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.closest("[data-gb]");if(!t||!gbVer())return;e.preventDefault();const act=t.dataset.gb;
   if(act==="impno"){GB.imp=null;render()}else if(act==="justno"){GB.just=null;render()}else if(act==="impok"){t.disabled=true;await gbGuardarImp()}
-  else if(act==="vercat"){GB.cat=t.dataset.v;render()}
+  else if(act==="vercat"){GB.cat=t.dataset.v;render();setTimeout(()=>{const x=document.getElementById("gb-cat");if(x)x.scrollIntoView({behavior:"smooth",block:"start"})},50)}
   else if(act==="quitarjust"){const [mes,id,slot]=t.dataset.k.split("|"),d=GB.docs.find(x=>x.id===mes),m=d&&d.movs[id];if(!m)return;const D=docsMov(m);
     if(slot==="d"){if(!D.d)return;if(!confirm(`¿Quitar la ${(DOC_TXT[D.d.tipo]||"factura").toLowerCase()} de este movimiento? Luego puedes volver a subirla.`))return;
       try{if(D.dEn==="just"){await S.db.doc("banco/"+mes).update({["movs."+id+".just"]:null});m.just=null}
@@ -1539,7 +1542,7 @@ async function subirNominas(f){const J=GB.just,as=await window.claude.use("asset
     const rec={mes:n.mes,tipo:"nomina",profe:profe||"",nombre:n.nombre,dni:n.dni,liq:n.liq,bruto:n.bruto,ded:n.ded,coste:n.coste,arch,t:nowISO(),mov:null};
     await S.db.doc("nominas/"+key).set(rec);const ix=NM.docs.findIndex(d=>d.id===key);if(ix>=0)NM.docs[ix]={id:key,...rec};else NM.docs.push({id:key,...rec});
     const m=movNomina(n,usados);if(m){usados.add(m.id);await nmEnganchar(key,rec,m);rec.mov={mes:m.mes,id:m.id}}
-    J.ok.push(`Nómina de ${titulo(n.nombre)} (${mesTxt(n.mes)}) · ${eur(n.liq)}${profe?"":" · ⚠ no sé qué profesora es"}${m?` → transferencia del ${fmtFecha(m.fo||m.fv)}`:" · su transferencia todavía no está en el banco: se enganchará al subir el extracto"}`)}
+    J.ok.push(`Nómina de ${titulo(n.nombre)} (${mesTxt(n.mes)}) · ${eur(n.liq)}${profe?"":" · ⚠ no sé qué profesora es"}${m?` → transferencia del ${fmtFecha(fMov(m))}`:" · su transferencia todavía no está en el banco: se enganchará al subir el extracto"}`)}
   if(cambio){try{await S.db.doc("config/banco").set({...(GB.cfg||{}),dniProfe:mapa});GB.cfg={...(GB.cfg||{}),dniProfe:mapa}}catch(_){}}}
 /* 25/11/2026: A3 manda a veces el listado de costes en Excel (listado.xls): mismas columnas que el PDF */
 async function leerListadoXls(f){await cargarJs(XLSXJS);const wb=window.XLSX.read(await f.arrayBuffer(),{type:"array"}),filas=window.XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:""});
@@ -1567,7 +1570,7 @@ function vNominasMes(mes){nmEscuchar();const ns=nmDe(mes),Ls=nmListado(mes);if(!
   return `<div class="panel" style="padding:12px 14px;margin-top:12px"><b>Nóminas de ${mesTxt(mes)}</b>
     <table class="ft" style="min-width:0;width:100%;margin-top:6px"><thead><tr><th>Trabajadora</th><th style="text-align:right">Líquido</th><th style="text-align:right">Coste empresa</th><th>Transferencia</th><th></th></tr></thead><tbody>
     ${ns.map(n=>{const m=n.mov&&movsTodos().find(x=>x.id===n.mov.id);return `<tr><td>${esc(titulo(n.nombre))}${n.profe?"":` <span class="badge b-pend">sin profesora</span>`}</td><td style="text-align:right">${eur(n.liq)}</td><td style="text-align:right">${n.coste!=null?eur(n.coste):"—"}</td>
-      <td>${m?`<span style="color:var(--ok)">✓</span> ${fmtFecha(m.fo||m.fv)}`:`<span class="badge b-pend">no está en el banco</span>`}</td><td><a href="#" class="btn small" data-blob="${esc(n.arch.id)}">📄 Nómina</a></td></tr>`}).join("")}
+      <td>${m?`<span style="color:var(--ok)">✓</span> ${fmtFecha(fMov(m))}`:`<span class="badge b-pend">no está en el banco</span>`}</td><td><a href="#" class="btn small" data-blob="${esc(n.arch.id)}">📄 Nómina</a></td></tr>`}).join("")}
     ${falta.map(x=>`<tr><td>${esc(titulo(x.nombre))}</td><td style="text-align:right">${eur(x.liq)}</td><td style="text-align:right">${eur(x.coste)}</td><td colspan="2"><span class="badge b-pend">falta subir su nómina</span></td></tr>`).join("")}
     <tr style="font-weight:700"><td>Total</td><td style="text-align:right">${eur(Ls?Ls.tot.liq:totN)}</td><td style="text-align:right">${Ls?eur(Ls.tot.coste):"—"}</td><td colspan="2">${Math.abs(totT-(Ls?Ls.tot.liq:totN))<0.01?`<span style="color:var(--ok)">✓ Transferido todo</span>`:`<span style="color:var(--warn)">Transferido ${eur(totT)}</span>`}</td></tr></tbody></table>
     ${Ls?`<p class="note" style="margin:6px 0 0">Seguridad Social de ${mesTxt(mes)} (empresa + trabajadoras): <b>${eur(Ls.tot.sstot)}</b> · ${ss?`<span style="color:var(--ok)">✓ cargada el ${fmtFecha(ss.fo||ss.fv)}</span>`:`se cargará a finales de ${mesTxt(sig)}`} · <a href="#" data-blob="${esc(Ls.arch.id)}">Listado de costes</a></p>`:`<p class="note" style="margin:6px 0 0">Sube también el listado de costes de A3 para cuadrar el total y la Seguridad Social.</p>`}</div>`}
@@ -1698,9 +1701,13 @@ function paraAsesoria(D){return {...paraAsesoria0(D),alq:pdTry(()=>alqRetMes(D.m
 function paraAsesoria0(D){const nA=catTxt("noact"),cu=Object.fromEntries((D.cuadre||[]).map(([l,b])=>[l,b]));
   const ingBanco=[["Cobros con tarjeta (TPV)",cu["Tarjeta (TPV)"]||0],["Cobros por Bizum",cu["Bizum"]||0],["Cobros por transferencia",cu["Transferencia"]||0],["Efectivo ingresado en el cajero",D.E?D.E.ing:0]].filter(x=>x[1]);
   const ingOtros=D.IA&&D.IA.otrosBanco?[["Otros ingresos del banco",D.IA.otrosBanco]]:[];
-  const totIng=r2([...ingBanco,...ingOtros].reduce((s,x)=>s+x[1],0)),res=r2(totIng-D.totGas);
-  const movs=(D.movs||[]).filter(m=>m.cat!==nA);
-  return {...D,ase:true,ingBanco,ingOtros,totIng,res,retTit:0,queda:res,IA:null,E:null,caja:[],porForma:{},fuera:(D.fuera||[]).filter(x=>x[0]!==nA),
+  /* 28/11/2026 (titular): los gastos pagados en efectivo de la caja sin factura (limpiadora, limpieza de cristales…) no van a la asesoría:
+     ni en la lista de movimientos ni en el total de gastos */
+  const sinAse=m=>m.cuenta==="caja"&&m.sf,quita={};for(const m of (D.movs||[]))if(m.cat!==nA&&sinAse(m))quita[m.cat]=r2((quita[m.cat]||0)-(+m.importe||0));
+  const gastos=(D.gastos||[]).map(([l,v])=>[l,r2(v-(quita[l]||0))]).filter(x=>x[1]),totGas=r2(gastos.reduce((s,x)=>s+x[1],0));
+  const totIng=r2([...ingBanco,...ingOtros].reduce((s,x)=>s+x[1],0)),res=r2(totIng-totGas);
+  const movs=(D.movs||[]).filter(m=>m.cat!==nA&&!sinAse(m));
+  return {...D,ase:true,ingBanco,ingOtros,gastos,totGas,totIng,res,retTit:0,queda:res,IA:null,E:null,caja:[],porForma:{},fuera:(D.fuera||[]).filter(x=>x[0]!==nA),
     cobros:(D.cobros||[]).filter(c=>/tarj|tpv|dat[aá]fono|bizum|transf/i.test(c.forma)),movs,sinJust:movs.filter(m=>m.falta).length}}
 /* ============================================================================================
    Facturas de venta (01/11/2026). Noviembre y diciembre de 2026 las emite Argos: se suben aquí el PDF con todas las facturas
@@ -1837,7 +1844,7 @@ function detalleGastos(D){const g=gastosDe(D);if(!g.length)return "";const conJ=
     <table class="ft inf" style="min-width:0;width:100%"><thead><tr><th>Fecha</th><th>Concepto</th><th style="text-align:right">Importe</th>${!D.ase&&g.some(m=>m.id)?`<th class="noprint">Categoría</th>`:""}<th>Justificante y factura</th></tr></thead><tbody>
     ${por.map(([c,l])=>`<tr><td colspan="${!D.ase&&g.some(m=>m.id)?5:4}" style="font-weight:700;padding-top:8px">${esc(c)} <span class="note">(${eur(r2(-l.reduce((s,m)=>s+m.importe,0)))})</span></td></tr>`+l.map(m=>`<tr><td style="white-space:nowrap">${fmtFecha(m.fv)}</td><td style="white-space:normal">${esc(m.concepto)}${m.quien?`<br><span class="note">${esc(m.quien)}</span>`:""}</td><td style="text-align:right;white-space:nowrap">${eur(r2(-m.importe))}</td>
       ${!D.ase&&m.id?`<td class="noprint"><select data-gbcat="${esc(m.mes)}|${esc(m.id)}" aria-label="Categoría" style="max-width:190px;font-size:13px">${CATS.filter(([k])=>k!=="pend").map(([k,l])=>`<option value="${k}" ${k===m.ck?"selected":""}>${esc(l)}</option>`).join("")}</select></td>`:""}
-      <td>${dCelda(m)}${!D.ase&&m.id&&m.ck==="alquiler"?(alqCfg()[claveMov(m.concepto)]?` <span class="badge b-si noprint" title="Lleva retención: sale en «Retenciones del alquiler (modelo 115)»">con retención</span> <button class="btn small noprint" data-im="alqno" data-c="${esc(claveMov(m.concepto))}" title="No lleva retención">×</button>`:` <button class="btn small noprint" data-im="alqsi" data-c="${esc(claveMov(m.concepto))}" title="Es un alquiler con retención de IRPF (modelo 115)">¿Lleva retención?</button>`):""}</td></tr>`).join("")).join("")}</tbody></table>`}
+      <td>${dCelda(m)}${!D.ase&&m.id&&m.ck==="alquiler"?(alqCfg()[claveMov(m.concepto)]?` <span class="badge b-si noprint" title="Lleva retención: sale en «Retenciones del alquiler (modelo 115)»">con retención</span> <button class="btn small noprint" data-im="alqno" data-c="${esc(claveMov(m.concepto))}" title="No lleva retención">×</button>`:alqNo()[claveMov(m.concepto)]?` <span class="note noprint">sin retención <button class="linkbtn" data-im="alqdeshacer" data-c="${esc(claveMov(m.concepto))}" title="Volver a preguntar">deshacer</button></span>`:` <span class="note noprint">¿Lleva retención?</span> <button class="btn small noprint" data-im="alqsi" data-c="${esc(claveMov(m.concepto))}" title="Es un alquiler de local con retención de IRPF (modelo 115)">Sí</button> <button class="btn small noprint" data-im="alqnolleva" data-c="${esc(claveMov(m.concepto))}" title="No lleva retención (renting, alquiler a una empresa…): no volverá a preguntar">No</button>`):""}</td></tr>`).join("")).join("")}</tbody></table>`}
 /* Todas las facturas y justificantes de gastos en un .zip (dirección y asesoría) */
 const JSZIPJS="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js";
 const cargarZip=()=>window.JSZip?Promise.resolve():new Promise((ok,ko)=>{const x=document.createElement("script");x.src=JSZIPJS;x.onload=()=>ok();x.onerror=()=>ko(new Error("zip"));document.head.appendChild(x)});
@@ -1865,7 +1872,7 @@ function informeCuerpo(D,mes){
   const T=(cab,rows)=>`<table class="ft inf" style="min-width:0;width:100%"><thead><tr>${cab.map((c,i)=>`<th${i?' style="text-align:right"':""}>${c}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table>`;
   return `<div id="informe" class="panel" style="padding:18px 20px">
     <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap"><h2 style="margin:0">Althea Formación · ${esc(periodoTxt(mes))}</h2><span class="note">Informe de gestión · generado el ${fmtFecha(D.gen||todayISO())}${D.prueba?" · <b>datos de prueba</b>":""}</span></div>
-    ${D.pendClas||D.sinJust?`<p class="note" style="color:var(--warn)">${D.pendClas?`${D.pendClas} movimientos del banco sin clasificar. `:""}${D.sinJust?`A ${D.sinJust} movimientos les falta el justificante del banco o la factura.`:""}</p>`:""}
+    ${D.pendClas||D.sinJust?`<p class="note" style="color:var(--warn)">${D.pendClas?`<a href="#" data-gb="vercat" data-v="pend" style="color:inherit" title="Ver cuáles">${D.pendClas} movimiento${D.pendClas===1?"":"s"} del banco sin clasificar</a>. `:""}${D.sinJust?`<a href="#" data-gb="vercat" data-v="sinjust" style="color:inherit" title="Ver cuáles">A ${D.sinJust} movimientos les falta el justificante del banco o la factura.</a>`:""}</p>`:""}
     <div class="stats" style="margin-top:10px"><div class="stat"><b>${eur(D.ase?D.totIng:D.IA.cobrado)}</b><span>${D.ase?"Ingresos (banco)":"Cobrado a alumnos (todas las formas)"}</span></div><div class="stat"><b>${eur(D.totGas)}</b><span>Gastos</span></div>
       <div class="stat"><b style="color:var(${D.res>=0?"--ok":"--bad"})">${eurS(D.res)}</b><span>Resultado de la actividad</span></div>${D.ase?"":`<div class="stat"><b>${eur(D.pendT)}</b><span>Pendiente de cobro (${D.pendL.length} alumnos)</span></div>`}</div>
     <div class="split" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr));align-items:start;gap:14px">
@@ -2103,7 +2110,7 @@ function ensayoFacturas(lun){const dom=sumaDias(lun,6),C=contadores(),pag=[];
   const orden=(x,y)=>x.fp.localeCompare(y.fp)||String(x.r.numero||"").localeCompare(String(y.r.numero||""));
   const banco=pag.filter(x=>x.t!=="ef"&&x.fp>=lun&&x.fp<=dom).sort(orden);
   const msB=mesesBanco(),ini=(msB.length?msB[msB.length-1]:lun.slice(0,7))+"-01";
-  const dep=(d1,d2)=>d2<d1?0:r2(movsTodos().filter(m=>m.cat==="deposito"&&(m.fo||m.fv)>=d1&&(m.fo||m.fv)<=d2).reduce((s2,m)=>s2+m.importe,0));
+  const dep=(d1,d2)=>d2<d1?0:r2(movsTodos().filter(m=>m.cat==="deposito"&&m.cuenta!=="caja"&&fMov(m)>=d1&&fMov(m)<=d2).reduce((s2,m)=>s2+m.importe,0));
   const D0=dep(ini,sumaDias(lun,-1)),D1=r2(D0+dep(lun,dom)),caja=pag.filter(x=>x.t==="ef"&&x.fp>=ini&&x.fp<=dom).sort(orden);
   let acc=0,i=0;while(i<caja.length&&acc+caja[i].imp<=D0+0.005){acc=r2(acc+caja[i].imp);i++}
   const efSem=[];while(i<caja.length&&acc+caja[i].imp<=D1+0.005){acc=r2(acc+caja[i].imp);efSem.push(caja[i]);i++}
@@ -2115,7 +2122,7 @@ function ensayoFacturas(lun){const dom=sumaDias(lun,6),C=contadores(),pag=[];
   const trimFin=d=>{const q=trimIni(d),m=+q.slice(5,7)+2;return isoDe(new Date(+q.slice(0,4),m,0))};
   const acums=[];for(let d=lun;d<=dom;){const q1=trimIni(d),qf=trimFin(d),hasta=qf<dom?qf:dom;
     const fac2=r2(pag.filter(x=>x.t!=="ef"&&x.fp>=q1&&x.fp<=hasta).reduce((s2,x)=>s2+x.imp,0)+efHasta(hasta)-efHasta(sumaDias(q1,-1)));
-    const ban2=r2(movsTodos().filter(m=>["tpv","bizum","transf","deposito"].includes(m.cat)&&(m.fo||m.fv)>=q1&&(m.fo||m.fv)<=hasta).reduce((s2,m)=>s2+m.importe,0));
+    const ban2=r2(movsTodos().filter(m=>m.cuenta!=="caja"&&["tpv","bizum","transf","deposito"].includes(m.cat)&&fMov(m)>=q1&&fMov(m)<=hasta).reduce((s2,m)=>s2+m.importe,0));
     acums.push({desde:q1,hasta,fin:qf,cierra:hasta===qf,trim:trimDe(q1.slice(0,7)),banco:ban2,fac:fac2});d=sumaDias(hasta,1)}
   const efPend=caja.slice(i),alb=[...banco,...efSem].sort(orden),y=+lun.slice(0,4);alb.forEach((x,k)=>x.fac=fmtContador(C.fac,C.fac.ini+k,y));
   /* facturas reales de Argos para comparar: mismo cliente e importe, fecha desde el pago hasta 14 días después del domingo */
@@ -2123,7 +2130,7 @@ function ensayoFacturas(lun){const dom=sumaDias(lun,6),C=contadores(),pag=[];
   for(const x of alb){const k=sinEsp(x.a.nombre),c=arg.filter(f=>!usadas.has(f.n)&&Math.abs((+f.tot||0)-x.imp)<0.005&&(sinEsp(f.c)===k||sinEsp(f.c).includes(k)||k.includes(sinEsp(f.c)))&&f.f>=x.fp).sort((p2,q)=>p2.f.localeCompare(q.f));
     if(c.length){x.arg=c[0];usadas.add(c[0].n)}}
   const sum=(l,t)=>r2(l.filter(x=>!t||x.t===t).reduce((s2,x)=>s2+x.imp,0));
-  const bs={tpv:0,bizum:0,transf:0,deposito:0};for(const m of movsTodos()){const f=m.fo||m.fv;if(f<lun||f>dom)continue;if(bs[m.cat]!=null)bs[m.cat]=r2(bs[m.cat]+m.importe)}
+  const bs={tpv:0,bizum:0,transf:0,deposito:0};for(const m of movsTodos()){const f=fMov(m);if(m.cuenta==="caja"||f<lun||f>dom)continue;if(bs[m.cat]!=null)bs[m.cat]=r2(bs[m.cat]+m.importe)}
   const fac={tpv:sum(banco,"tpv"),bizum:sum(banco,"bizum"),transf:sum(banco,"transf"),otras:sum(banco,"otras"),ef:sum(efSem)};
   return {lun,dom,ini,alb,efSem,efPend,efPendTot:sum(efPend),efCobSem:sum(caja.filter(x=>x.fp>=lun)),fac,bancoSem:bs,bancoTot:r2(bs.tpv+bs.bizum+bs.transf+bs.deposito),
     tot:sum(alb),acums,hayArgos:meses.some(m=>ventasMes(m)),conArg:alb.filter(x=>x.arg).length,sobraDep:r2(D1-acc)}}
@@ -2144,7 +2151,7 @@ function cuadreArgos(){const desde=docDesde(),hasta=CQ_FIN<todayISO()?CQ_FIN:tod
   const meses=[];for(let m=desde.slice(0,7);m<=hasta.slice(0,7);m=sumaDias(m+"-28",5).slice(0,7))meses.push(m);
   const fv=t=>/tarj|tpv|dat[aá]fono/i.test(t)?"tarjeta":/bizum/i.test(t)?"bizum":/transf/i.test(t)?"transf":/efect|contado|met[aá]lico/i.test(t)?"efectivo":/beca/i.test(t)?"beca":"otras";
   const filas=meses.map(mes=>{const b={tarjeta:0,bizum:0,transf:0,efectivo:0},cat={tpv:"tarjeta",bizum:"bizum",transf:"transf",deposito:"efectivo"};
-    for(const m of movsTodos()){const f=m.fo||m.fv;if(!cat[m.cat]||!String(f).startsWith(mes)||f<desde||f>hasta)continue;b[cat[m.cat]]=r2(b[cat[m.cat]]+m.importe)}
+    for(const m of movsTodos()){const f=fMov(m);if(m.cuenta==="caja"||!cat[m.cat]||!String(f).startsWith(mes)||f<desde||f>hasta)continue;b[cat[m.cat]]=r2(b[cat[m.cat]]+m.importe)}
     const v=ventasMes(mes),l=v?v.l.filter(f=>f.f>=desde&&f.f<=hasta):[],a={tarjeta:0,bizum:0,transf:0,efectivo:0,beca:0,otras:0};
     for(const f of l)a[fv(f.fp)]=r2(a[fv(f.fp)]+(+f.tot||0));
     const bt=r2(b.tarjeta+b.bizum+b.transf+b.efectivo),at=r2(a.tarjeta+a.bizum+a.transf+a.efectivo),ao=r2(a.beca+a.otras);
@@ -2155,19 +2162,34 @@ function cuadreArgos(){const desde=docDesde(),hasta=CQ_FIN<todayISO()?CQ_FIN:tod
   const cobros=[];for(const [,a] of S.alumnos)for(const r of a.recibos||[])if(r&&r.estado==="pagado"&&r.pagado&&r.pagado>=desde&&r.pagado<=hasta)cobros.push({n:a.nombre,fp:String(r.pagado).slice(0,10),imp:+r.importe||0,forma:r.forma||"",num:r.numero||""});
   for(const x of (S.sinFicha&&S.sinFicha.l)||[])if(x.fechaPago>=desde&&x.fechaPago<=hasta)cobros.push({n:x.nombre,fp:x.fechaPago,imp:+x.importe||0,forma:x.forma||"",num:x.numero||""});
   cobros.sort((p,q)=>p.fp.localeCompare(q.fp));
+  /* 28/11/2026: un mismo recibo puede estar dos veces (dos fichas del mismo alumno, o en una ficha y en «sin ficha»): cuenta una sola vez.
+     Julia Marín: 2 albaranes (A26/001467 y A26/001625), 2 facturas, y salía uno «sin factura» */
+  {const vis=new Set();for(let i=cobros.length-1;i>=0;i--){const x=cobros[i];if(!x.num)continue;const k=x.num+"|"+x.imp;if(vis.has(k))cobros.splice(i,1);else vis.add(k)}}
   const conArg=new Set(filas.filter(x=>x.hay).map(x=>x.mes));
-  for(const x of cobros){const t=fv(x.forma);if(!["tarjeta","bizum","transf"].includes(t)||!conArg.has(x.fp.slice(0,7)))continue;const k=sinEsp(x.n);
-    const c=arg.filter(f=>!usadas.has(f.n)&&Math.abs((+f.tot||0)-x.imp)<0.005&&(sinEsp(f.c)===k||sinEsp(f.c).includes(k)||k.includes(sinEsp(f.c))||nombreEn(f.al,x.n)||nombreEn(f.c,x.n))&&f.f>=sumaDias(x.fp,-3)&&f.f<=sumaDias(x.fp,45)).sort((p,q)=>p.f.localeCompare(q.f));
-    if(c.length)usadas.add(c[0].n);else sinFac.push({...x,t})}
+  /* 28/11/2026: se emparejan cobros y facturas de Argos por parejas, de mejor a peor: primero el mismo titular (mismas palabras en
+     cualquier orden) y, a igualdad, la factura de fecha más cercana al pago; después los parecidos (padre o madre, nombre en las líneas).
+     Antes se iba cobro a cobro y uno de octubre se podía quedar con la factura de noviembre de otro recibo de la misma alumna
+     (Julia Adi Matthes: dos fichas en Argos, una con titular «JULIA ADI»), o un alumno de nombre parecido con la de otro. */
+  const candidatos=cobros.filter(x=>["tarjeta","bizum","transf"].includes(fv(x.forma))&&conArg.has(x.fp.slice(0,7))),hechos=new Set();
+  const pals=v=>String(v||"").toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").split(/[^A-Z]+/).filter(Boolean).sort().join(" ");
+  const pares=[];for(const x of candidatos){const k=sinEsp(x.n),kp=pals(x.n),d0=sumaDias(x.fp,-3),d1=sumaDias(x.fp,45);
+    for(const f of arg){if(Math.abs((+f.tot||0)-x.imp)>=0.005||!(f.f>=d0&&f.f<=d1))continue;const fc=sinEsp(f.c);
+      const ex=fc===k||pals(f.c)===kp,pa=ex||fc.includes(k)||k.includes(fc)||nombreEn(f.al,x.n)||nombreEn(f.c,x.n);
+      if(pa)pares.push({x,f,e:ex?0:1,d:Math.abs(difDias(f.f,x.fp))})}}
+  pares.sort((a,b)=>a.e-b.e||a.d-b.d||a.f.f.localeCompare(b.f.f));
+  for(const p of pares){if(hechos.has(p.x)||usadas.has(p.f.n))continue;usadas.add(p.f.n);hechos.add(p.x)}
+  for(const x of candidatos)if(!hechos.has(x))sinFac.push({...x,t:fv(x.forma)});
   /* efectivo cobrado (recibos pagados en contado) desde el inicio, menos lo ingresado en el cajero: lo que está en caja sin ingresar */
   const efCob=r2(cobros.filter(x=>fv(x.forma)==="efectivo").reduce((s,x)=>s+x.imp,0)),efIng=r2(filas.reduce((s,x)=>s+x.b.efectivo,0));
   return {desde,hasta,filas,sinFac,sinFacT:r2(sinFac.reduce((s,x)=>s+x.imp,0)),hayArgos:filas.some(x=>x.hay),efCob,efIng,efSin:r2(efCob-efIng)}}
 function vCuadreArgos(){if(todayISO()>"2027-01-31")return "";const C=cuadreArgos(),F=C.filas,ult=F[F.length-1],T=k=>r2(F.reduce((s,x)=>s+x[k],0));
   const fl=["tarjeta","bizum","transf","efectivo"],lb={tarjeta:"Tarjeta",bizum:"Bizum",transf:"Transferencia",efectivo:"Efectivo (cajero)"};
-  const dif=v=>`<span style="${Math.abs(v)>0.5?"color:var(--warn);font-weight:600":"color:var(--ok)"}">${Math.abs(v)>0.5?eurS(v):"✓ cuadra"}</span>`;
+  /* 28/11/2026 (titular): colores distintos: facturado de más en rojo, queda por facturar en naranja, cuadrado en verde */
+  const col=v=>Math.abs(v)<=0.5?"--ok":v>0?"--bad":"--warn";
+  const dif=v=>`<span style="color:var(${col(v)});${Math.abs(v)>0.5?"font-weight:600":""}">${Math.abs(v)>0.5?eurS(v):"✓ cuadra"}</span>`;
   return `<div class="panel" style="padding:12px 14px;margin:12px 0"><b>Cuadre del banco con las facturas de Argos · del ${fmtFecha(C.desde)} al 31/12/2026</b>
     <p class="note" style="margin:2px 0 8px">Hasta el 31/12 las facturas las emite Argos. Para cerrar el año, lo facturado en Argos tiene que coincidir con lo que entró en el banco (tarjeta, Bizum, transferencias y efectivo ingresado en el cajero). ${C.hayArgos?"":`<b style="color:var(--warn)">No hay facturas de Argos subidas: súbelas en Gastos → «Subir facturas de venta de Argos (PDF)».</b>`}</p>
-    ${(()=>{const ac=ult?ult.ac:0;return `<div class="stats" style="margin:0 0 8px"><div class="stat static"><b style="color:var(${Math.abs(ac)<=0.5?"--ok":"--warn"})">${Math.abs(ac)<=0.5?"✓ 0 €":eur(Math.abs(ac))}</b><span>${Math.abs(ac)<=0.5?"Cuadrado: lo facturado coincide con lo que entró en el banco":ac<0?`Queda por facturar del ${fmtFecha(C.desde)} a hoy (entró en el banco y no está facturado en Argos)`:`Facturado de más que lo que entró en el banco (del ${fmtFecha(C.desde)} a hoy)`}</span></div>
+    ${(()=>{const ac=ult?ult.ac:0;return `<div class="stats" style="margin:0 0 8px"><div class="stat static"><b style="color:var(${col(ac)})">${Math.abs(ac)<=0.5?"✓ 0 €":eur(Math.abs(ac))}</b><span>${Math.abs(ac)<=0.5?"Cuadrado: lo facturado coincide con lo que entró en el banco":ac<0?`Queda por facturar del ${fmtFecha(C.desde)} a hoy (entró en el banco y no está facturado en Argos)`:`<b style="display:inline;font-size:inherit;color:var(--bad)">Facturado de más</b> que lo que entró en el banco (del ${fmtFecha(C.desde)} a hoy). Suele ser efectivo facturado antes de ingresarlo en el cajero, una factura duplicada o un cobro con la forma de pago equivocada en Argos: mira en «Por forma de pago» qué mes y qué forma no coinciden`}</span></div>
       <div class="stat static"><b style="color:var(${C.efSin>0.5?"--warn":"--ok"})">${eur(Math.max(0,C.efSin))}</b><span>Efectivo cobrado sin ingresar en el banco: no se factura hasta que lo ingreses (cobrado en contado desde el ${fmtFecha(C.desde)}: ${eur(C.efCob)} · ingresado en el cajero: ${eur(C.efIng)})</span></div></div>`})()}
     <table class="ft" style="min-width:0;width:100%;font-size:13px"><thead><tr><th>Mes</th><th style="text-align:right">Entró en el banco</th><th style="text-align:right">Facturado en Argos <span class="note">(tarjeta, Bizum, transf., efectivo)</span></th><th style="text-align:right" title="Facturas de beca o sin forma de pago: no se comparan con el banco">Beca o sin forma</th><th style="text-align:right">Diferencia del mes</th><th style="text-align:right">Acumulado</th></tr></thead><tbody>
     ${F.map(x=>`<tr><td>${esc(mesTxt(x.mes))}${x.hay?` <span class="note">(${x.n} facturas)</span>`:` <span class="badge b-pend">sin facturas de Argos</span>`}</td><td style="text-align:right">${eur(x.bt)}</td><td style="text-align:right">${eur(x.at)}</td><td style="text-align:right">${x.ao?eur(x.ao):"—"}</td><td style="text-align:right">${dif(r2(x.at-x.bt))}</td><td style="text-align:right">${dif(x.ac)}</td></tr>`).join("")}
@@ -2176,6 +2198,10 @@ function vCuadreArgos(){if(todayISO()>"2027-01-31")return "";const C=cuadreArgos
       ${fl.map(k=>`<tr><td>${lb[k]}</td>${F.map(x=>`<td style="text-align:right">${eur(x.b[k])}</td><td style="text-align:right;${Math.abs(x.a[k]-x.b[k])>0.5?"color:var(--warn)":""}">${eur(x.a[k])}</td>`).join("")}</tr>`).join("")}
       ${F.some(x=>x.a.beca||x.a.otras)?`<tr><td>Beca u otras (no pasan por el banco)</td>${F.map(x=>`<td></td><td style="text-align:right">${eur(r2(x.a.beca+x.a.otras))}</td>`).join("")}</tr>`:""}</tbody></table>
       <p class="note">La tarjeta y el Bizum llegan al banco uno o dos días después: lo cobrado el último día de un mes aparece en el siguiente, y se compensa en el acumulado. Si en Argos la forma de pago no está indicada, cuenta en «otras».</p></details>
+    ${(()=>{/* 28/11/2026: lista de ingresos de efectivo del banco, para ver cuáles cuentan y por qué no alguno */
+      const l=movsTodos().filter(m=>m.cat==="deposito"||/INGRESO EFECTIVO|IMPOSICI|INGRESO EN EFECTIVO/i.test(m.concepto||"")).filter(m=>String(fMov(m))>=C.desde).sort((x,y)=>String(x.fo||x.fv).localeCompare(String(y.fo||y.fv)));
+      const por=m=>m.cuenta==="caja"?"apunte de caja, no del banco":m.cat!=="deposito"?`categoría «${catTxt(m.cat)}»: ponle «Depósito de caja en banco»`:String(fMov(m))>C.hasta?"fecha posterior a hoy":"";
+      return l.length?`<details style="margin-top:6px"><summary class="note"><b>Ingresos de efectivo en el banco</b> (${l.filter(m=>!por(m)).length} cuentan · ${eur(r2(l.filter(m=>!por(m)).reduce((s,m)=>s+m.importe,0)))})</summary><table class="ft" style="min-width:0;width:100%;font-size:13px"><thead><tr><th>F. operación</th><th>F. valor</th><th>Cuenta</th><th>Concepto</th><th style="text-align:right">Importe</th><th></th></tr></thead><tbody>${l.map(m=>`<tr><td>${fmtFecha(String(m.fo||"").slice(0,10))}</td><td>${fmtFecha(String(m.fv||"").slice(0,10))}</td><td>${esc(m.cuenta==="caja"?"Caja":"…"+m.cuenta)}</td><td>${esc(String(m.concepto||"").slice(0,60))}</td><td style="text-align:right">${eur(m.importe)}</td><td class="note" style="color:var(${por(m)?"--bad":"--ok"})">${por(m)?"No cuenta: "+esc(por(m)):"✓ cuenta"}</td></tr>`).join("")}</tbody></table></details>`:""})()}
     ${C.sinFac.length?`<details style="margin-top:6px" open><summary><b style="color:var(--warn)">${C.sinFac.length} cobro${C.sinFac.length===1?"":"s"} por banco sin factura en Argos · ${eur(C.sinFacT)}</b></summary>
       <p class="note" style="margin:4px 0">Recibos pagados con tarjeta, Bizum o transferencia (en los meses que ya tienen facturas de Argos subidas) para los que no encuentro una factura de Argos del mismo cliente e importe. Si la factura está a nombre del padre o la madre, aquí sale igual: compruébalo en Argos. Si de verdad faltan, factúralos en Argos antes del 31/12 y vuelve a subir las facturas.</p>
       <table class="ft" style="min-width:0;width:100%;font-size:13px"><thead><tr><th>Pagado</th><th>Recibo</th><th>Alumno</th><th>Forma</th><th style="text-align:right">Importe</th></tr></thead><tbody>
@@ -2183,8 +2209,10 @@ function vCuadreArgos(){if(todayISO()>"2027-01-31")return "";const C=cuadreArgos
 function vFacturacion(){gbEscuchar();ventasEscuchar();
   if(!GT.facSem){const h=todayISO();GT.facSem=sumaDias(lunesSem(h),-7)}const E=ensayoFacturas(GT.facSem),vis=GT.facSolo?E.alb.filter(x=>!x.arg):E.alb,b=E.bancoSem,F=E.fac;
   const fila=(l,f,bb,nota)=>`<tr><td>${l}${nota?` <span class="note">${nota}</span>`:""}</td><td style="text-align:right">${eur(bb)}</td><td style="text-align:right">${eur(f)}</td><td style="text-align:right;${Math.abs(f-bb)>0.5?"color:var(--warn);font-weight:600":""}">${eurS(r2(f-bb))}</td></tr>`;
-  return `<div class="bar"><h2>Facturación semanal</h2><span class="legend"><button class="btn small" data-tf="facno">← Volver a Tarifas</button></span></div>
+  /* 28/11/2026 (titular): subir aquí mismo las facturas de venta de Argos (PDF y listado), que es donde se cuadra con el banco */
+  return `<div class="bar"><h2>Facturación semanal</h2><span class="legend"><label class="btn small primary" style="cursor:pointer" title="Desde Argos: el PDF con todas las facturas del mes y el listado de facturas. Se pueden subir los dos a la vez.">Subir facturas de venta de Argos (PDF)<input type="file" id="gb-ventas" accept=".pdf,application/pdf" multiple hidden></label><button class="btn small" data-tf="facno">← Volver a Tarifas</button></span></div>
   ${feAviso()}
+  ${vVentasRes()}
   ${vCuadreArgos()}
   ${vContadores()}
   <div class="bar" style="margin-top:16px;gap:8px;flex-wrap:wrap"><h2 style="font-size:19px;margin-right:auto">Semana del ${fmtFecha(E.lun)} al ${fmtFecha(E.dom)}</h2>
@@ -2310,7 +2338,7 @@ function rtDesglose(k,L){const ms=new Set(L.map(x=>x.mes)),l=movsTodos().filter(
     <b style="min-width:80px;text-align:right;font-variant-numeric:tabular-nums">${eur(r2(-m.importe))}</b><span style="min-width:120px;text-align:right">${(()=>{const {j,d}=docsMov(m),f=faltas(m);return [j?`<a href="#" data-blob="${esc(j.id)}">🏦</a>`:f.j?`<span class="badge b-pend">Falta just.</span>`:"",d?`<a href="#" data-blob="${esc(d.id)}">📄</a>`:f.d?`<span class="badge b-pend">Falta ${esc((DOC_TXT[docReq(m)]||"").toLowerCase().replace(/ \(.*/,""))}</span>`:""].filter(Boolean).join(" ")||`<span class="note">—</span>`})()}</span>
     <select data-gbcat="${esc(m.mes)}|${esc(m.id)}" aria-label="Categoría" style="max-width:180px;font-size:12px">${CATS.filter(([c])=>c!=="pend").map(([c,lb])=>`<option value="${c}" ${c===m.cat?"selected":""}>${esc(lb)}</option>`).join("")}</select></div>`).join("")||`<p class="note">Sin movimientos.</p>`}
     <p class="note" style="margin:4px 0 0">${l.length} movimiento${l.length===1?"":"s"}. Puedes cambiar la categoría aquí mismo.</p></div>`}
-/* ---------- Previsión de fin de mes (21/11/2026, titular; solo dirección) ----------
+/* ---------- Previsión de pagos del mes (21/11/2026, titular; solo dirección) ----------
    «Cuánto dinero debo tener al final de cada mes para afrontar los pagos»: con el historial del banco busca los gastos que se repiten
    (mismo tipo de gasto y concepto en al menos 2 de los últimos 4 meses cerrados), su día habitual y su importe (media de los últimos;
    nóminas y SS, el último). Suma los que caen entre el día PV_INI de un mes y el PV_FIN del siguiente (nóminas, Seguridad Social,
@@ -2334,9 +2362,10 @@ function prevRecurrentes(){
     out.push({k,cat:ultMov.cat,txt:ultMov.concepto,dia,imp:r2(["nominas","ssemp","ssaut","alquiler"].includes(ultMov.cat)?ult:med),n:ms.length,ult:r2(ult),per,ultMes:ms[ms.length-1],nm})}
   return out}
 /* fecha prevista de una línea en la ventana que empieza el día PV_INI del mes M */
-function prevFecha(x,M){const d=x.dia;if(d>=PV_INI){const mm=Math.min(d,diasMesPv(M));return `${M}-${String(mm).padStart(2,"0")}`}if(d<=PV_FIN){const N=mesSigPv(M);return `${N}-${String(d).padStart(2,"0")}`}return null}
+/* 28/11/2026 (titular): la previsión va por meses naturales («mes vencido»: del 1 al 30/31), no del 20 al 10 */
+function prevFecha(x,M){const d=x.dia;if(!d)return null;return `${M}-${String(Math.min(d,diasMesPv(M))).padStart(2,"0")}`}
 function vPrevision(){gbEscuchar();imEscuchar();
-  const back=`<div class="bar"><h2>Previsión de fin de mes</h2><span class="legend"><button class="btn small" data-gb="prevno">← Volver a Gastos</button></span></div>`;
+  const back=`<div class="bar"><h2>Previsión de pagos del mes</h2><span class="legend"><button class="btn small" data-gb="prevno">← Volver a Gastos</button></span></div>`;
   if(!GB.ok)return back+`<p class="note">Cargando el banco…</p>`;
   const R=prevRecurrentes(),no=new Set((GB.cfg&&GB.cfg.prevNo)||[]),hoy=todayISO(),todos=movsTodos();
   /* saldo: el último movimiento con saldo de cada cuenta */
@@ -2349,7 +2378,7 @@ function vPrevision(){gbEscuchar();imEscuchar();
   const pagado=(x,f)=>todos.some(m=>m.importe<0&&prevKey(m)===x.k&&Math.abs(difDias(m.fv,f))<=6);
   const meses=[];let M=hoy.slice(0,7);if(+hoy.slice(8,10)>PV_FIN&&+hoy.slice(8,10)<PV_INI){}for(let i=0;i<3;i++){meses.push(M);M=mesSigPv(M)}
   /* si hoy es del 1 al PV_FIN, la ventana del mes anterior aún está abierta */
-  if(+hoy.slice(8,10)<=PV_FIN)meses.unshift(mesAntPv(hoy.slice(0,7))),meses.pop();
+
   /* 21/11/2026 (titular): con las nóminas subidas, la Seguridad Social de empleadas (se carga a fin del mes siguiente) sale del listado
      de costes (SS total) o, si solo están las nóminas, se estima con el bruto y la proporción SS/bruto del último listado; y cada
      transferencia de nómina, con el líquido de su nómina */
@@ -2367,7 +2396,7 @@ function vPrevision(){gbEscuchar();imEscuchar();
       if(n)return {...x,imp:r2(+n.liq),txt:`${x.txt} · nómina de ${mesTxt(P)}`,exacto:true}}
     return x};
   const bloques=meses.map(M=>{
-    const ini=`${M}-${PV_INI}`,fin=`${mesSigPv(M)}-${String(PV_FIN).padStart(2,"0")}`;
+    const ini=`${M}-01`,fin=`${M}-${String(diasMesPv(M)).padStart(2,"0")}`;
     const tocaPv=(x,f)=>{if(!x.per||x.per<=1)return true;const d=x.nm(f.slice(0,7))-x.nm(x.ultMes);return d>0&&d%x.per===0};
     const lin=R.map(x=>({...x,f:prevFecha(x,M)})).filter(x=>x.f&&x.f>=ini&&x.f<=fin&&tocaPv(x,x.f)).sort((a,b)=>a.f.localeCompare(b.f));
     /* 21/11/2026 (titular): impuestos trimestrales (303, 130, 111, 115…), que se cargan hasta el día 20 de enero, abril, julio y octubre:
@@ -2375,7 +2404,7 @@ function vPrevision(){gbEscuchar();imEscuchar();
     /* 22/11/2026 (titular): cada impuesto cuenta en el bloque en que se carga de verdad (el del 20/01 va en «fin de enero», no en diciembre).
        Los que ponga la asesoría entre el día 11 y el 19 (fuera de las ventanas) van al bloque de ese mes. */
     const N=M,esTri=["01","04","07","10"].includes(N.slice(5,7));
-    const imp=(IM.docs||[]).filter(x=>+x.importe>0&&x.fecha&&x.fecha>=`${M}-${String(PV_FIN+1).padStart(2,"0")}`&&x.fecha<=fin&&!/centro|presencial|nrc/i.test(String(x.quien||""))&&!(typeof imCargo==="function"&&imCargo(x))).map(x=>({k:"imp|"+x.id,cat:"impuestos",txt:`Modelo ${x.modelo} (importe de la asesoría)`,f:x.fecha,imp:+x.importe,imp0:true}));
+    const imp=(IM.docs||[]).filter(x=>+x.importe>0&&x.fecha&&x.fecha>=ini&&x.fecha<=fin&&!/centro|presencial|nrc/i.test(String(x.quien||""))&&!(typeof imCargo==="function"&&imCargo(x))).map(x=>({k:"imp|"+x.id,cat:"impuestos",txt:`Modelo ${x.modelo} (importe de la asesoría)`,f:x.fecha,imp:+x.importe,imp0:true}));
     if(esTri&&!imp.length){let q=N;for(let i=0;i<4;i++){q=mesAntPv(mesAntPv(mesAntPv(q)));const l=todos.filter(m=>m.importe<0&&String(m.fv).slice(0,7)===q&&+String(m.fv).slice(8,10)<=25&&(m.cat==="impuestos"||/AEAT|AGENCIA TRIB|HACIENDA|IMPUESTO/i.test(m.concepto||""))&&!/TGSS/i.test(m.concepto||""));
         if(l.length){for(const m of l)imp.push({k:"impest|"+prevKey(m),cat:"impuestos",txt:`${m.concepto} · estimado: lo cargado en ${mesTxt(q)}`,f:`${N}-20`,imp:r2(-m.importe),est:true});break}}
       if(!imp.length)imp.push({k:"impest|nada",cat:"impuestos",txt:`Impuestos del trimestre (303, 130, 111, 115…): sin datos todavía. Pide el importe a la asesoría.`,f:`${N}-20`,imp:0,est:true})}
@@ -2385,7 +2414,15 @@ function vPrevision(){gbEscuchar();imEscuchar();
       if(esTri&&!imp.some(x=>/\b130\b|ACTIVIDADES ECON/i.test(x.txt))){try{const Q=[mesAntPv(mesAntPv(mesAntPv(M))),mesAntPv(mesAntPv(M)),mesAntPv(M)],D=datosRent().filter(x=>Q.includes(x.mes));
         if(D.length){const r=D.reduce((t,x)=>t+(x.ingBanco-x.gas),0)/D.length*3,e=r2(Math.max(0,0.2*r));
           imp.push({k:"impest|130",cat:"impuestos",txt:`Modelo 130 (pago fraccionado de tu IRPF) · aprox.: 20 % del resultado de ${Q.map(m=>mesTxt(m).split(" ")[0]).join(", ")} según el banco (${eur(r2(r))}${D.length<3?`; ${3-D.length} mes${D.length===2?"":"es"} sin cerrar, con la media`:""})${e?"":" → sale a 0"}. El importe real lo da la asesoría`,f:`${M}-30`,imp:e,est:true})}}catch(_){}}
-      {const k=imp.findIndex(x=>x.k==="impest|nada");if(k>=0&&imp.some(x=>x.k==="impest|130"))imp.splice(k,1)}
+      /* 28/11/2026 (titular): IVA de las facturas de talleres. La enseñanza va exenta y no se compensa IVA soportado: el IVA repercutido
+         en las facturas de talleres del trimestre se ingresa entero en el 303 (4.º trimestre: hasta el 30 de enero; los demás, hasta el 20).
+         Cuentan las emitidas y también los borradores con IVA (marcados como previstos). Si la asesoría ya ha puesto el 303, manda el suyo. */
+      if(esTri&&!imp.some(x=>/\b303\b/.test(x.txt))){try{if(typeof faEscuchar==="function")faEscuchar();
+        const Q=[mesAntPv(mesAntPv(mesAntPv(M))),mesAntPv(mesAntPv(M)),mesAntPv(M)],fs=(typeof FA!=="undefined"?FA.docs:[]).filter(f=>f.estado!=="anulada"&&Q.includes(String(f.fecha||"").slice(0,7))&&+f.iva>0);
+        const cuota=f=>+f.cuotaIva||((typeof faTotales==="function")?faTotales(f).cuotaIva:0),em=fs.filter(f=>f.estado==="emitida"),bo=fs.filter(f=>f.estado==="borrador");
+        const tot=r2(fs.reduce((s,f)=>s+cuota(f),0));
+        if(tot>0)imp.push({k:"iva303",cat:"impuestos",txt:`Modelo 303 · IVA de las facturas de talleres de ${Q.map(m=>mesTxt(m).split(" ")[0]).join(", ")}: ${em.length} emitida${em.length===1?"":"s"}${bo.length?` y ${bo.length} borrador${bo.length===1?"":"es"}`:""}. Se ingresa entero (actividad exenta, sin compensar IVA)`,f:`${M}-${M.slice(5,7)==="01"?"30":"20"}`,imp:tot,est:bo.length>0,exacto:!bo.length})}catch(_){}}
+      {const k=imp.findIndex(x=>x.k==="impest|nada");if(k>=0&&imp.some(x=>x.k==="impest|130"||x.k==="iva303"))imp.splice(k,1)}
     const filas=[...lin.map(ajNom),...imp].sort((a,b)=>a.f.localeCompare(b.f)).map(x=>({...x,hecho:!x.imp0&&pagado(x,x.f),fuera:no.has(x.k)}));/* 27/11/2026: también si se cargó antes del día previsto (la cuota del 28/11 se cargó el 26/11 y se contaba dos veces: en el saldo y como pendiente) */
     const pend=r2(filas.filter(x=>!x.fuera&&!x.hecho).reduce((s,x)=>s+x.imp,0)),total=r2(filas.filter(x=>!x.fuera).reduce((s,x)=>s+x.imp,0));
     return {M,ini,fin,filas,pend,total}});
@@ -2394,15 +2431,17 @@ function vPrevision(){gbEscuchar();imEscuchar();
   for(const b of bloques){let s=0;for(const x of b.filas){if(!x.fuera&&!x.hecho)s=r2(s+x.imp);x.acum=s}}
   const porDia={};for(const x of actual.filas)if(!x.fuera&&!x.hecho)porDia[x.f]=r2((porDia[x.f]||0)+x.imp);
   const dTop=Object.entries(porDia).sort((a,b)=>b[1]-a[1])[0],hastaTop=dTop?r2(actual.filas.filter(x=>!x.fuera&&!x.hecho&&x.f<=dTop[0]).reduce((s,x)=>s+x.imp,0)):0;
-  const caja=`<div class="stats" style="margin:8px 0 14px"><div class="stat"><b>${eur(saldoTot)}</b><span>Saldo en el banco según el último extracto${Object.values(ult).length?` (${Object.values(ult).map(x=>"…"+esc(String(x.cuenta).slice(-4))+" "+fmtFecha(x.fo||x.fv)).join(" · ")})`:""}</span></div>
-    <div class="stat"><b>${eur(actual.pend)}</b><span>Pagos que faltan del ${fmtFecha(actual.ini)} al ${fmtFecha(actual.fin)}</span></div>
-    <div class="stat"><b style="color:${saldoTot-actual.pend<0?"var(--bad)":"var(--ok)"}">${saldoTot-actual.pend<0?"Faltan ":"Sobran "}${eur(Math.abs(r2(saldoTot-actual.pend)))}</b><span>${saldoTot-actual.pend<0?"Hay que ingresar antes de esos pagos (sin contar lo que se cobre mientras)":"Con el saldo actual llega (sin contar lo que se cobre)"}</span></div>
-    ${dTop&&dTop[0]<actual.fin?`<div class="stat"><b style="color:${saldoTot-hastaTop<0?"var(--bad)":"var(--ok)"}">${saldoTot-hastaTop<0?"Faltan ":"Sobran "}${eur(Math.abs(r2(saldoTot-hastaTop)))}</b><span>Para el <b>${fmtFecha(dTop[0])}</b>: pagos hasta ese día ${eur(hastaTop)} (ese día, ${eur(dTop[1])})</span></div>`:""}</div>`;
-  const tabla=b=>`<div class="panel" style="margin-bottom:12px"><div class="bar" style="margin-bottom:6px"><b style="font-size:16px">Fin de ${esc(mesTxt(b.M))}</b><span class="note">del ${fmtFecha(b.ini)} al ${fmtFecha(b.fin)}</span><span style="margin-left:auto;font-weight:700">Hay que tener: ${eur(b.total)}</span></div>
+  /* 28/11/2026: tres recuadros claros: saldo · lo que falta para el día de las nóminas · lo que falta hasta el final del bloque */
+  const est=(d,v,txt)=>`<div class="stat"><b style="color:${d<0?"var(--bad)":"var(--ok)"}">${d<0?"Faltan ":"Sobran "}${eur(Math.abs(r2(d)))}</b><span>${txt}</span></div>`;
+  const caja=`<div class="stats" style="margin:8px 0 14px"><div class="stat"><b>${eur(saldoTot)}</b><span>Saldo hoy en el banco (${Object.values(ult).map(x=>"…"+esc(String(x.cuenta).slice(-4))+" a "+fmtFecha(x.fo||x.fv)).join(" · ")})</span></div>
+    ${dTop&&dTop[0]<actual.fin?est(saldoTot-hastaTop,0,`<u>Para el ${fmtFecha(dTop[0])}</u>: hay que pagar ${eur(hastaTop)} hasta ese día`):""}
+    ${est(saldoTot-actual.pend,0,`<u>Hasta el ${fmtFecha(actual.fin)}</u>: queda por pagar ${eur(actual.pend)} este mes`)}</div>
+    <p class="note" style="margin:-6px 0 12px">Sin contar lo que se cobre mientras. La columna «Acumulado» dice cuánto hace falta hasta cada pago.</p>`;
+  const tabla=b=>`<div class="panel" style="margin-bottom:12px"><div class="bar" style="margin-bottom:6px"><b style="font-size:16px">Pagos de ${esc(mesTxt(b.M))}</b><span class="note">del ${fmtFecha(b.ini)} al ${fmtFecha(b.fin)}</span><span style="margin-left:auto;font-weight:700">Hay que tener: ${eur(b.total)}</span></div>
     ${b.filas.length?`<table class="pvt"><thead><tr><th>Día previsto</th><th>Pago</th><th>Tipo</th><th class="r">Importe</th><th class="r" title="Suma de lo que falta por pagar hasta ese pago">Acumulado</th><th></th></tr></thead><tbody>${b.filas.map(x=>`<tr style="${x.fuera?"opacity:.45;text-decoration:line-through":""}"><td>${fmtFecha(x.f)}</td><td>${esc(x.txt)}${x.n?` <span class="note">· ${x.per>1?`cada ${x.per} meses`:`${x.n} de los últimos meses`}</span>`:""}${x.est?` <span class="badge b-pend">estimado</span>`:""}${x.exacto?` <span class="badge b-si">real</span>`:""}</td><td class="note">${esc(catTxt(x.cat))}</td><td class="r">${eur(x.imp)}${x.hecho?` <span class="badge b-si">pagado</span>`:""}</td><td class="r note">${x.fuera||x.hecho?"":eur(x.acum)}</td><td>${x.imp0||x.k==="impest|nada"?"":`<label class="chk" style="margin:0" title="Quitar de la previsión"><input type="checkbox" data-gbprev="${esc(x.k)}" ${x.fuera?"":"checked"}><span>contar</span></label>`}</td></tr>`).join("")}</tbody></table>`:`<p class="note">No hay pagos que se repitan en esas fechas.</p>`}
     ${b.pend!==b.total?`<p class="note" style="margin:6px 0 0">Ya pagado: ${eur(r2(b.total-b.pend))} · falta: <b>${eur(b.pend)}</b></p>`:""}</div>`;
   const css=`<style>.pvt{width:100%;border-collapse:collapse;font-size:14px}.pvt th{font:600 11px Inter,sans-serif;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}.pvt td{padding:7px 8px;border-bottom:1px solid var(--line)}.pvt .r{text-align:right;white-space:nowrap}</style>`;
-  return `${css}<div class="rt">${back}<p class="note">Pagos que se repiten en los últimos meses (nóminas, Seguridad Social, alquiler, seguros, recibos…) y que caen <b>entre el día ${PV_INI} y el ${PV_FIN} del mes siguiente</b>. Los impuestos del trimestre (cargo hasta el 20 de enero, abril, julio y octubre; el 130 y el 303, hasta el 30) salen en el bloque en que se cargan, el de fin de enero, abril, julio y octubre: el importe de la asesoría si ya lo ha puesto o, si no, una <b>estimación</b> con lo cargado el trimestre anterior; el <b>130</b> (tu pago fraccionado del IRPF), si la asesoría no lo ha puesto, se estima con el 20 % del resultado del trimestre según el banco. Importes: el último (nóminas, SS, alquiler) o la media de los 3 últimos meses. Desmarca «contar» en los que no tocan. Los cobros que entren esos días no se restan.</p>
+  return `${css}<div class="rt">${back}<p class="note">Pagos que se repiten en los últimos meses (nóminas, Seguridad Social, alquiler, seguros, recibos…) agrupados <b>por mes natural, del día 1 al último</b>. Los impuestos del trimestre (cargo hasta el 20 de enero, abril, julio y octubre; el 130 y el 303, hasta el 30) salen en el mes en que se cargan: el importe de la asesoría si ya lo ha puesto o, si no, una <b>estimación</b> con lo cargado el trimestre anterior; el <b>130</b> (tu pago fraccionado del IRPF), si la asesoría no lo ha puesto, se estima con el 20 % del resultado del trimestre según el banco. Importes: el último (nóminas, SS, alquiler) o la media de los 3 últimos meses. Desmarca «contar» en los que no tocan. Los cobros que entren esos días no se restan.</p>
     ${caja}${bloques.map(tabla).join("")}</div>`}
 document.addEventListener("change",async e=>{const t=e.target;if(!t||!t.dataset||t.dataset.gbprev==null||!gbVer())return;const k=t.dataset.gbprev,l=new Set((GB.cfg&&GB.cfg.prevNo)||[]);if(t.checked)l.delete(k);else l.add(k);
   const cfg={...(GB.cfg||{}),prevNo:[...l]};try{await S.db.doc("config/banco").set(cfg);GB.cfg=cfg;render()}catch(_){toast("No se ha podido guardar")}});
@@ -2677,7 +2716,7 @@ function feSemana(lun){
   const otros=pag.filter(x=>x.tf!=="ef"&&FF[x.tf]).sort(orden);
   /* efectivo: ingresos en el cajero del año de la semana (sin pasar del domingo) menos lo ya facturado en efectivo ese año */
   const A=feAnioSem(lun),ini=A.ini>desde?A.ini:desde;
-  const dep=r2(movsTodos().filter(m=>m.cat==="deposito"&&(m.fo||m.fv)>=ini&&(m.fo||m.fv)<=dom).reduce((s,m)=>s+m.importe,0));
+  const dep=r2(movsTodos().filter(m=>m.cat==="deposito"&&m.cuenta!=="caja"&&fMov(m)>=ini&&fMov(m)<=dom).reduce((s,m)=>s+m.importe,0));
   const efFac=r2(docs.filter(f=>f.tf==="ef"&&String(f.sem||"").slice(0,4)===String(A.y)).reduce((s,f)=>s+(+f.tot||0),0));
   let disp=r2(dep-efFac);const ef=[],efPend=[];
   if(FF.ef)for(const x of pag.filter(x=>x.tf==="ef").sort(orden)){if(!efPend.length&&x.imp<=disp+0.005){ef.push(x);disp=r2(disp-x.imp)}else efPend.push(x)}
@@ -3063,12 +3102,20 @@ function mapaNombres(){const m=new Map(),al=(S.argos&&S.argos.alias)||{};for(con
 async function actualizarDesdeCursos(file){setStatus("Leyendo el listado…");
   try{const C=leerCursosArgos(await pdfLineas(file));if(!C.length||!C.some(c=>c.altas.length)){toast("No parece el listado de cursos de Argos");setStatus("");return}
     const M=mapaNombres(),por=new Map(),sinFicha=new Map();
-    for(const c of C)for(const x of c.altas){const ids=M.get(sinEsp(x.nom))||[];
+    /* 28/11/2026: si el nombre no coincide entero, vale el alumno de la app cuyas palabras (2 o más) están todas en el nombre de Argos,
+       si solo hay uno (Enzo: «Enzo Gómez» en la app, con los dos apellidos en Argos). Antes pasaba a «baja en Argos» */
+    const palsN=v=>String(v||"").toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").split(/[^A-Z]+/).filter(w=>w.length>1);
+    const alW=[...S.alumnos].map(([id,a])=>[id,palsN(a.nombre)]).filter(([,w])=>w.length>=2);
+    const parecido=nom=>{const w=new Set(palsN(nom)),l=alW.filter(([,aw])=>aw.every(x=>w.has(x))).map(([id])=>id);return l.length===1?l:[]};
+    for(const c of C)for(const x of c.altas){let ids=M.get(sinEsp(x.nom))||[];if(!ids.length)ids=parecido(x.nom);
       if(ids.length!==1){if(x.activa&&!((S.argos&&S.argos.ign)||[]).includes(sinEsp(x.nom)))sinFicha.set(sinEsp(x.nom),{nom:x.nom,curso:c.nombre});continue}
       const o=por.get(ids[0])||{act:[],todas:0};o.todas++;if(x.activa)o.act.push({codigo:c.codigo,curso:c.nombre,cuota:c.cuota,cobro:c.cobro||"",alta:x.alta});por.set(ids[0],o)}
     const cambios=[];let aBaja=0,aActivo=0;
     for(const [id,a] of S.alumnos){const o=por.get(id);let argos,mat;
-      if(o){argos=o.act.length?"activo":"baja";mat=o.act}else if(a.argos==="activo"){argos="baja";mat=[]}else continue;
+      if(o){argos=o.act.length?"activo":"baja";mat=o.act}else if(a.argos==="activo"){argos="baja";mat=[]}else if(!a.sueltas)continue;else{argos="baja";mat=[]}
+      /* 28/11/2026 (titular): los de clases sueltas (Antonio Verdugo) no tienen curso en Argos a propósito: el recibo de cada hora se hace
+         a mano en Argos. Sin curso activo no son una baja: quedan como «sueltas» */
+      if(a.sueltas&&argos==="baja")argos="sueltas";
       const igual=a.argos===argos&&JSON.stringify((a.matriculas||[]).map(m=>[m.curso,m.cuota]).sort())===JSON.stringify(mat.map(m=>[m.curso,m.cuota]).sort());
       if(igual)continue;if(a.argos==="activo"&&argos==="baja")aBaja++;if(a.argos!=="activo"&&argos==="activo")aActivo++;cambios.push([id,{argos,matriculas:mat}])}
     const cursos=C.map(c=>({codigo:c.codigo,nombre:c.nombre,cuota:c.cuota,cobro:c.cobro,activos:c.altas.filter(x=>x.activa).length,total:c.altas.length}));
@@ -3815,10 +3862,12 @@ function imEscuchar(){if(IM.sub||!S.db)return;IM.sub=S.db.collection("impuestos"
   e=>{IM.ok=true;IM.err="No se pueden leer los impuestos: hay que publicar las reglas nuevas en Firebase.";imRefrescar()})}
 function imRefrescar(){if(S.role==="ase"){const ae=document.activeElement;if(ae&&/^im-/.test(ae.id||""))return;vAsePintar()}else if(S.role==="dir"&&(S.view==="gastos"||S.view==="pendientes"))gbRefrescar()}
 /* --- 1) alquiler --- */
-const alqCfg=()=>(GB.cfg&&GB.cfg.alqRet)||{};
+/* 28/11/2026: también se puede decir que un pago del alquiler NO lleva retención (renting de Siemens: es de una empresa, no un local):
+   se guarda en alqNo y deja de preguntar */
+const alqCfg=()=>(GB.cfg&&GB.cfg.alqRet)||{},alqNo=()=>(GB.cfg&&GB.cfg.alqNo)||{};
 function alqRetMes(mes){const c=alqCfg();return movsTodos().filter(m=>m.mes===mes&&m.importe<0&&c[claveMov(m.concepto)]).map(m=>{const x=c[claveMov(m.concepto)],iva=+x.iva||0,ret=+x.ret||0,pag=r2(-m.importe),base=r2(pag/(1+iva/100-ret/100));
   const {d}=docsMov(m);return {fv:m.fv,concepto:m.concepto,quien:m.ordenante?titulo(String(m.ordenante).toLowerCase()):"",pag,base,iva,cuotaIva:r2(base*iva/100),ret,retImp:r2(base*ret/100),doc:d?{id:d.id,n:d.n||""}:null}})}
-function vRetAlq(l,dir,mes,key){const cands=dir&&mes?movsTodos().filter(m=>m.mes===mes&&m.importe<0&&m.cat==="alquiler"&&!alqCfg()[claveMov(m.concepto)]):[];
+function vRetAlq(l,dir,mes,key){const cands=dir&&mes?movsTodos().filter(m=>m.mes===mes&&m.importe<0&&m.cat==="alquiler"&&!alqCfg()[claveMov(m.concepto)]&&!alqNo()[claveMov(m.concepto)]):[];
   if(!l.length&&!cands.length)return "";const T=k=>r2(l.reduce((s,x)=>s+x[k],0));
   return `<div class="panel" style="padding:12px 14px;margin:12px 0"><b>Retenciones del alquiler (modelo 115)</b>
     <p class="note" style="margin:2px 0 6px">De cada pago del alquiler se calcula la base y la retención que se ingresa a Hacienda: pagado = base + IVA − retención. ${dir?"":"Las facturas se pueden abrir para comprobarlo."}</p>
@@ -3865,6 +3914,8 @@ async function imGuardar(tri,mod,extra){const id=imId(tri,mod),x=IM.docs.find(d=
   try{await S.db.doc("impuestos/"+id).set(d);toast("Guardado")}catch(e){console.warn(e);toast(/perm/i.test(String(e&&((e.fb||"")+" "+e.message)))?"Faltan permisos: hay que publicar las reglas nuevas en Firebase.":"No se ha podido guardar.")}}
 document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.closest("[data-im]");if(!t)return;const act=t.dataset.im;
   if(act==="guardar"&&S.role==="ase"){e.preventDefault();t.disabled=true;await imGuardar(t.dataset.tri,t.dataset.mod);t.disabled=false;return}
+  if((act==="alqnolleva"||act==="alqdeshacer")&&gbVer()){e.preventDefault();const c=t.dataset.c,o={...alqNo()};if(act==="alqnolleva")o[c]=true;else delete o[c];
+    try{await S.db.doc("config/banco").set({...(GB.cfg||{}),alqNo:o});GB.cfg={...(GB.cfg||{}),alqNo:o};render()}catch(_){toast("No se ha podido guardar.")}return}
   if((act==="alqsi"||act==="alqno")&&gbVer()){e.preventDefault();const c=t.dataset.c,o={...alqCfg()};
     if(act==="alqsi"){const r=prompt("IVA % y retención % de este alquiler (separados por espacio):","21 19");if(r===null)return;const [iv,rt]=String(r).replace(/%/g,"").trim().split(/[\s,;]+/).map(Number);if(isNaN(iv)||isNaN(rt)){toast("Pon dos números, por ejemplo: 21 19");return}o[c]={iva:iv,ret:rt}}
     else{if(!confirm("¿Este pago no lleva retención?"))return;delete o[c]}

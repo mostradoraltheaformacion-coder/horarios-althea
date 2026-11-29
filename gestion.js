@@ -3093,7 +3093,10 @@ function leerCursosArgos(pags){const out=[];let cur=null,modo="",esperaNom=false
     if(/^Altas en curso/i.test(l)){modo="altas";continue}
     if(/^Cantidad\s+\d+/i.test(l)){modo="";continue}
     if(modo==="imp"&&cur.cuota==null&&(m=l.match(/^(.*?)\s+([A-ZÁÉÍÓÚÑ]+)\s+(\d+,\d\d)\s+(-?[\d.]+,\d\d)$/))){cur.cobro=m[2];cur.cuota=vtNum(m[4]);continue}
-    if((m=l.match(/^(\d\d\/\d\d\/\d{4})\s+(?:(\d\d\/\d\d\/\d{4})\s+)?(S[ií]|No)\s+(.+)$/))){{const baja=m[2]?isoES(m[2]):"";/* con fecha de baja de hoy o anterior cuenta como baja, aunque Argos aún diga «Sí» */cur.altas.push({alta:isoES(m[1]),baja,activa:/^S/.test(m[3])&&!(baja&&baja<=todayISO()),nom:m[4]})}}}
+    if((m=l.match(/^(\d\d\/\d\d\/\d{4})\s+(?:(\d\d\/\d\d\/\d{4})\s+)?(S[ií]|No)\s+(.+)$/))){{const baja=m[2]?isoES(m[2]):"";/* con fecha de baja de hoy o anterior cuenta como baja, aunque Argos aún diga «Sí» */cur.altas.push({alta:isoES(m[1]),baja,activa:/^S/.test(m[3])&&!(baja&&baja<=todayISO()),nom:m[4]})}}
+    /* 29/11/2026: en algunas páginas Argos pone primero el nombre y después las fechas («ORTIZ GARCIA CRISTINA 07/09/2026 Sí»):
+       se perdían 16 altas activas (Cristina Ortiz en PRIMARIA 2H/SEMANA, entre otras) */
+    else if(modo==="altas"&&(m=l.match(/^(.*?[A-Za-zÁÉÍÓÚÑáéíóúñ].*?)\s+(\d\d\/\d\d\/\d{4})\s+(?:(\d\d\/\d\d\/\d{4})\s+)?(S[ií]|No)$/))){const baja=m[3]?isoES(m[3]):"";cur.altas.push({alta:isoES(m[2]),baja,activa:/^S/.test(m[4])&&!(baja&&baja<=todayISO()),nom:m[1]})}}
   return out}
 /* nombre de Argos («APELLIDOS NOMBRE», a veces con espacios de más) → alumno de la app (nombre en cualquier orden) */
 function mapaNombres(){const m=new Map(),al=(S.argos&&S.argos.alias)||{};for(const [k,id] of Object.entries(al))if(S.alumnos.has(id))m.set(k,[id]);

@@ -587,8 +587,28 @@ async function ticketImagen(c){
   return new Promise(r=>out.toBlob(b=>r(b),"image/png"));
 }
 const esTactil=()=>{try{return matchMedia("(pointer:coarse)").matches}catch(_){return false}};
+/* 30/11/2026: en la tablet, «Compartir» solo deja elegir contactos guardados en la tablet: con un número nuevo salía «Sin resultados».
+   Ahora: se copia la imagen del ticket (en el mismo toque, como pide Safari) y sale un botón que abre el chat de ESE número en
+   WhatsApp; allí se mantiene pulsado el cuadro de mensaje → «Pegar» → enviar. Sigue la opción de compartir para contactos guardados. */
+function waTablet(c,tel,txt){const pBlob=ticketImagen(c);let copiado=false;
+  const ov=document.createElement("div");ov.id="wa-ov";ov.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px";
+  const telTxt=tel.replace(/(\d{3})(\d{3})(\d{3})/,"$1 $2 $3");
+  const pinta=est=>{ov.innerHTML=`<div style="background:var(--surface,#fff);color:var(--ink,#222);border-radius:16px;max-width:440px;width:100%;padding:18px;box-shadow:0 10px 30px rgba(0,0,0,.3)">
+      <h3 style="margin:0 0 8px">Enviar el justificante a ${esc(telTxt)}</h3>
+      <p style="margin:0 0 12px;font-size:15px">${est==="ok"?"✓ Imagen del ticket <b>copiada</b>.":est==="no"?"No se ha podido copiar la imagen: usa «Compartir» o envía solo el texto.":"Preparando la imagen…"}</p>
+      <ol style="margin:0 0 14px 18px;padding:0;font-size:15px;line-height:1.5"><li>Pulsa <b>«Abrir chat de WhatsApp»</b>.</li><li>En el chat, <b>mantén pulsado</b> el cuadro de escribir y elige <b>«Pegar»</b>.</li><li>Pulsa enviar.</li></ol>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <a class="btn primary" style="text-align:center;font-size:16px;padding:12px" href="https://wa.me/34${tel}${est==="no"?`?text=${encodeURIComponent(txt)}`:""}" target="_blank" rel="noopener" id="wa-abrir">Abrir chat de WhatsApp (${esc(telTxt)})</a>
+        <button class="btn" id="wa-share">Compartir la imagen (si está en los contactos de la tablet)</button>
+        <button class="btn" id="wa-cerrar">Cerrar</button></div></div>`;
+    ov.querySelector("#wa-cerrar").onclick=()=>ov.remove();
+    ov.querySelector("#wa-abrir").addEventListener("click",()=>setTimeout(()=>ov.remove(),800));
+    ov.querySelector("#wa-share").onclick=async()=>{try{const b=await pBlob;const f=new File([b],"justificante.png",{type:"image/png"});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],text:txt});ov.remove()}else toast("Esta tablet no deja compartir la imagen.")}catch(e){if(!(e&&e.name==="AbortError"))toast("No se ha podido compartir.")}}};
+  pinta("");document.body.appendChild(ov);
+  try{navigator.clipboard.write([new ClipboardItem({"image/png":pBlob})]).then(()=>{copiado=true;if(ov.isConnected)pinta("ok")},()=>{if(ov.isConnected)pinta("no")})}catch(_){pinta("no")}}
 async function enviarTicketWA(c,tel){
   const txt=`Justificante de pago de ${titulo(c.nombre||"")} · ${eur(+c.total)} · Althea Formación`;
+  if(esTactil()&&window.ClipboardItem){waTablet(c,tel,txt);return}
   let blob=null;try{blob=await ticketImagen(c)}catch(e){console.error(e)}
   const file=blob?new File([blob],`justificante-${(c.recibos||[]).map(r=>r.numero).filter(Boolean).join("-").replace(/[^A-Za-z0-9-]/g,"")||c.id}.png`,{type:"image/png"}):null;
   const abrirChat=t=>window.open(`https://wa.me/34${tel}${t?`?text=${encodeURIComponent(t)}`:""}`,"_blank","noopener");
@@ -3399,7 +3419,10 @@ function descItems(){const out=[],add=x=>{x.k=hashTxt(x.src);out.push(x)},desde=
   for(const m of movsTodos())if(["bizum","transf"].includes(m.cat)&&m.importe>0&&String(m.fv||"")>=desde&&!m.enl&&!enlaceCobro(m).length)
     add({src:`mov|${m.mes}|${m.id}`,tipo:m.cat==="bizum"?"Bizum":"Transferencia",fecha:m.fv,imp:m.importe,det:`${m.concepto}${m.ordenante?" · "+titulo(String(m.ordenante).toLowerCase()):""}${m.obs?" · «"+m.obs+"»":""}`,mov:m});
   /* efectivo (Caja de la app, cuando ya es real) */
-  if(typeof GC!=="undefined"){const an=anulados();for(const d of GC.docs){if(!d.dia||d.dia<CAJA_REAL_DESDE||d.dia<desde||an.has(d.id))continue;
+  /* 30/11/2026 (titular): los apuntes «Descuadre» hechos a mano en la Caja de la app salen ya, aunque la Caja siga en prueba;
+     los descuadres calculados de aperturas y cierres, solo cuando la Caja sea real */
+  if(typeof GC!=="undefined"){const an=anulados();for(const d of GC.docs){if(!d.dia||d.dia<desde||an.has(d.id))continue;
+    if(d.dia<CAJA_REAL_DESDE&&!(d.tipo==="apunte"&&d.cc==="descuadre"))continue;
     if(d.tipo==="cierre"&&Math.abs(+d.descuadre||0)>0.009)add({src:`caja|${d.id}`,tipo:"Efectivo",fecha:d.dia,imp:+d.descuadre,det:`Cierre de caja: esperado ${eur(+d.esperado)}, contado ${eur(+d.contado)}${d.nota?" · «"+d.nota+"»":""} · ${d.quien||""}`});
     if(d.tipo==="apertura"&&Math.abs(+d.descuadre||0)>0.009)add({src:`ape|${d.id}`,tipo:"Efectivo",fecha:d.dia,imp:+d.descuadre,det:`Apertura de caja: debía haber ${eur(+d.arrastre)}${d.sinCerrar?` (la caja del ${fmtFecha(d.desdeDia)} no se cerró)`:""} y se contaron ${eur(+d.fondo)} · ${d.quien||""}`});
     if(d.tipo==="apunte"&&d.cc==="descuadre")add({src:`apu|${d.id}`,tipo:"Efectivo",fecha:d.dia,imp:(+d.signo<0?-1:1)*(+d.importe||0),det:`Apunte «Descuadre sin justificar»${d.nota?" · «"+d.nota+"»":""} · ${d.quien||""}`})}}

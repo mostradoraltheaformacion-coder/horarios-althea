@@ -3822,6 +3822,8 @@ function pdTarjetas(){gbEscuchar();const hoy=todayISO(),hoyM=hoy.slice(0,7),L=[]
   pdTry(()=>{const s=new Set();for(const [id,a] of sortedAlumnos())if((a.recibos||[]).some(r=>atrasado(r))&&!esperaBeca(a))s.add(id);
     if(s.size)add("rec",`${s.size} alumno${s.size===1?"":"s"} con recibos atrasados`,"Recibos de meses anteriores sin pagar. Desde la lista puedes avisarles por WhatsApp.",{v:"atrasados"})});
   pdTry(()=>{const n=misConflictos().length;if(n)add("rec",`${n} conflicto${n===1?"":"s"} de horario`,"Clases que se pisan o profesoras con dos cosas a la vez.",{v:"conflictos"})});
+  /* 30/11/2026: vales regalo rellenados por contactar */
+  pdTry(()=>{vlEscuchar();const nv=VL.docs.filter(v=>v.estado==="canjeado").length;if(nv)add0("vales",`${nv} vale${nv===1?"":"s"} regalo por contactar`,"Personas que han rellenado el vale del evento solidario: llámalas o escríbeles por WhatsApp.",{v:"vales"})},null);
   return L}
 /* Avisos de alumnos y recibos: los mismos paneles que en Recibos y Alumnos (con sus botones). Solo los que piden algo. */
 function pdPaneles(){const mes=todayISO().slice(0,7),out=[];
@@ -3832,7 +3834,7 @@ function pdContar(){if(S.role!=="dir"||esMos())return 0;if(PD.cache&&Date.now()-
   const n=pdTarjetas().filter(x=>!x.info).length+pdPaneles().length;PD.cache=n;PD.t=Date.now();return n}
 function vPendientes(){if(S.role!=="dir"||esMos())return `<div class="empty">Solo dirección.</div>`;
   const T=pdTarjetas(),P=pdPaneles();PD.cache=T.filter(x=>!x.info).length+P.length;PD.t=Date.now();
-  const G=[["banco","Banco, gastos y documentos"],["caja","Caja"],["fact","Facturación"],["ase","Asesoría"],["rec","Recibos, horas extra y horarios"],["seg","Seguridad"]];
+  const G=[["banco","Banco, gastos y documentos"],["caja","Caja"],["fact","Facturación"],["ase","Asesoría"],["rec","Recibos, horas extra y horarios"],["vales","Vales regalo"],["seg","Seguridad"]];
   const tarjeta=x=>`<div class="row" style="flex-wrap:wrap;gap:8px;padding:10px 12px;border-top:1px solid var(--line);align-items:center">
       <span class="grow" style="min-width:220px"><b${x.info?' style="font-weight:600"':""}>${esc(x.tit)}</b>${x.info?` <span class="badge b-off">para saber</span>`:""}<br><span class="note">${esc(x.txt)}</span></span>
       <button class="btn small${x.info?"":" primary"}" data-pd="${esc(x.ir.v)}"${x.mes?` data-mes="${esc(x.mes)}"`:""}>Ir</button></div>`;
@@ -3845,6 +3847,7 @@ function vPendientes(){if(S.role!=="dir"||esMos())return `<div class="empty">Sol
   ${P.length?`<h3 style="margin:14px 0 6px">Alumnos, altas y recibos</h3>${P.join("")}`:""}`}
 document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-pd]");if(!t||S.role!=="dir")return;e.preventDefault();const v=t.dataset.pd;
   if(v==="atrasados"){S.view="recibos";S.recFil="atrasados"}
+  else if(v==="vales"){S.view="alumnos";S.vales=true}
   else if(v==="inf"){S.view="gastos";GB.inf=true;GB.rent=false;GB.verAse="";if(t.dataset.mes)GB.mes=t.dataset.mes}
   else if(v==="fac"){S.view="tarifas";GT.fac=true}
   else if(v==="gastos"){S.view="gastos";GB.inf=false;GB.rent=false}
@@ -4056,3 +4059,111 @@ document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.c
   if(k==="anular"){if(!confirm("¿Anular este aviso?"))return;try{await S.db.doc("avisosProf/"+t.dataset.i).update({estado:"anulado",cierre:{t:nowISO(),por:S.myProfe||quienSoy(),nota:"Anulado por la profesora"}})}catch(_){toast("No se ha podido anular")}return}
   if(k==="cerrar"){const n=(document.getElementById("av-cn-"+t.dataset.i)||{}).value||"";t.disabled=true;
     try{await S.db.doc("avisosProf/"+t.dataset.i).update({estado:"cerrado",cierre:{t:nowISO(),por:esPlus()?"Ainea":quienSoy(),nota:n.trim()}});toast("Aviso cerrado")}catch(_){t.disabled=false;toast("No se ha podido cerrar")}}});
+
+/* ============================================================================================
+   30/11/2026 (titular): VALES REGALO para un evento solidario (bono de 3 sesiones de refuerzo, sin logopedia).
+   Dirección crea N vales (vales/<token>: n, evento, sesiones, hasta, hastaMs, estado «libre»). Cada vale impreso lleva un QR único
+   con URL_APP/?vale=<token>; la persona lo escanea, ve qué hacemos, deja sus datos y para qué necesita las clases (fb.js,
+   paginaVale) y el vale pasa a «canjeado». Aquí se ven, se contacta por WhatsApp, se marca «contactado» y se crea la ficha.
+   La imagen del vale es vale-regalo.jpg (en la web, junto a index.html); el QR va arriba a la izquierda, con el número.
+   ============================================================================================ */
+const VL={docs:[],ok:false,err:"",sub:null};
+const QRJS="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";
+const vlUrl=v=>`${URL_APP}/?vale=${v.id}`;
+const vlN=v=>String(v.n||0).padStart(3,"0");
+const VL_EST={libre:"Sin usar",canjeado:"Rellenado · por contactar",contactado:"Contactado",ficha:"Con ficha",anulado:"Anulado"};
+function vlEscuchar(){if(VL.sub||!S.db||S.role!=="dir"||(typeof esMos==="function"&&esMos()))return;
+  VL.sub=S.db.collection("vales").onSnapshot(s=>{VL.docs=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(+a.n||0)-(+b.n||0));VL.ok=true;VL.err="";
+      const ae=document.activeElement;if(S.vales&&S.view==="alumnos"&&!(ae&&ae.closest&&ae.closest("#vl-form")))render()},
+    e=>{VL.ok=true;VL.err="No se pueden leer los vales: publica en Firebase las reglas nuevas (bloque «vales»).";if(S.vales)render()})}
+function vlTok(){const a="abcdefghijkmnpqrstuvwxyz23456789",r=new Uint8Array(14);crypto.getRandomValues(r);return [...r].map(x=>a[x%a.length]).join("")}
+async function vlQR(txt,px){if(!window.QRCode)await cargarJs(QRJS);const d=document.createElement("div");
+  new window.QRCode(d,{text:txt,width:px,height:px,colorDark:"#000000",colorLight:"#ffffff",correctLevel:window.QRCode.CorrectLevel.M});
+  const c=d.querySelector("canvas");if(!c)throw new Error("No se ha podido hacer el QR");return c}
+let VL_IMG=null;
+const vlImg=()=>VL_IMG||(VL_IMG=new Promise((ok,ko)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>{VL_IMG=null;ko(new Error("Falta la imagen vale-regalo.jpg en la web (súbela a GitHub junto a index.html)."))};i.src="vale-regalo.jpg?v=1"}));
+/* El vale con su QR: arriba a la izquierda, sobre los dibujos del libro y el lápiz, en un recuadro blanco */
+async function vlVale(v){const im=await vlImg(),c=document.createElement("canvas");c.width=im.naturalWidth;c.height=im.naturalHeight;const x=c.getContext("2d");x.drawImage(im,0,0);
+  const k=c.width/1264,R=(a,b,w,h,r)=>{x.beginPath();if(x.roundRect)x.roundRect(a*k,b*k,w*k,h*k,r*k);else x.rect(a*k,b*k,w*k,h*k);x.fill()};
+  x.fillStyle="#ffffff";R(46,4,350,176,14);x.strokeStyle="#c8102e";x.lineWidth=2*k;x.stroke();
+  const q=await vlQR(vlUrl(v),Math.round(164*k*2));x.imageSmoothingEnabled=false;x.drawImage(q,54*k,10*k,164*k,164*k);
+  x.textBaseline="alphabetic";x.fillStyle="#222";x.font=`700 ${24*k}px Georgia,serif`;x.fillText("Escanéame",230*k,62*k);
+  x.font=`${18*k}px Georgia,serif`;x.fillText("y pide tus clases",230*k,88*k);x.fillText("con el móvil",230*k,110*k);
+  x.fillStyle="#c8102e";x.font=`700 ${28*k}px Georgia,serif`;x.fillText(`N.º ${vlN(v)}`,230*k,158*k);
+  return c}
+async function vlSoloQR(v){const q=await vlQR(vlUrl(v),600),c=document.createElement("canvas");c.width=680;c.height=760;const x=c.getContext("2d");
+  x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(q,40,40,600,600);x.fillStyle="#c8102e";x.font="700 44px Georgia,serif";x.textAlign="center";
+  x.fillText(`Vale regalo n.º ${vlN(v)}`,340,705);return c}
+const vlBajar=(c,nombre,tipo)=>{const a=document.createElement("a");a.href=c.toDataURL(tipo||"image/png",0.92);a.download=nombre;document.body.appendChild(a);a.click();a.remove()};
+async function vlCrear(){const g=id=>String(($("#"+id)||{}).value||"").trim();
+  const n=Math.max(1,Math.min(200,parseInt(g("vl-n"))||0)),ev=g("vl-ev").slice(0,80),ses=Math.max(1,Math.min(20,parseInt(g("vl-ses"))||3)),hasta=g("vl-hasta");
+  if(!confirm(`¿Crear ${n} vale${n===1?"":"s"} de ${ses} sesiones${hasta?`, válidos hasta el ${fmtFecha(hasta)}`:""}?`))return;
+  const ini=VL.docs.reduce((m,v)=>Math.max(m,+v.n||0),0);setStatus("Creando vales…");let hechos=0;
+  try{for(let i=1;i<=n;i++){await S.db.doc("vales/"+vlTok()).set({n:ini+i,evento:ev,sesiones:ses,hasta,hastaMs:hasta?new Date(hasta+"T23:59:59").getTime():0,estado:"libre",creado:nowISO(),por:quienSoy()});hechos++}
+    toast(`${hechos} vales creados: del n.º ${String(ini+1).padStart(3,"0")} al ${String(ini+n).padStart(3,"0")}.`)}
+  catch(e){toast(/perm/i.test(String((e&&e.fb)||"")+" "+(e&&e.message))?"Faltan permisos: publica en Firebase las reglas nuevas (bloque «vales»).":`Se han creado ${hechos}; ha fallado el resto. Inténtalo de nuevo.`)}
+  setStatus("Al día");render()}
+async function vlImprimir(){const g=id=>parseInt(String(($("#"+id)||{}).value||""))||0,a=g("vl-de"),b=g("vl-a");
+  const l=VL.docs.filter(v=>v.estado==="libre"&&(!a||+v.n>=a)&&(!b||+v.n<=b));if(!l.length){toast("No hay vales sin usar en ese rango.");return}
+  const w=window.open("","_blank");if(!w){toast("El navegador ha bloqueado la ventana. Permite ventanas emergentes para esta web.");return}
+  w.document.write(`<p style="font:16px sans-serif">Preparando ${l.length} vales…</p>`);
+  try{const imgs=[];for(const v of l)imgs.push((await vlVale(v)).toDataURL("image/jpeg",0.92));
+    w.document.open();w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Vales regalo ${vlN(l[0])}–${vlN(l[l.length-1])}</title><style>@page{size:A4 portrait;margin:10mm}body{margin:0}
+      .v{width:100%;page-break-inside:avoid;margin:0 0 10mm}.v img{width:100%;display:block}.v:nth-child(2n){page-break-after:always}
+      .ayuda{font:14px sans-serif;margin:0 0 10px}@media print{.ayuda{display:none}}</style></head><body><p class="ayuda">${l.length} vales, 2 por hoja A4. Pulsa Ctrl+P para imprimir (o guarda como PDF para llevarlo a la imprenta).</p>
+      ${imgs.map(s=>`<div class="v"><img src="${s}"></div>`).join("")}</body></html>`);w.document.close();setTimeout(()=>{try{w.focus();w.print()}catch(_){}},600)}
+  catch(e){w.close();toast(e.message||"No se han podido preparar los vales.")}}
+function vlMsg(v){const d=v.datos||{};return `Hola${d.contacto?" "+d.contacto.split(" ")[0]:""}, te escribimos de Althea Formación. Hemos recibido el vale regalo n.º ${vlN(v)} de ${v.sesiones||3} sesiones de refuerzo para ${d.alumno||"el alumno"}. ¿Qué días y horas os vienen mejor para empezar?`}
+function vVales(){vlEscuchar();
+  const head=`<div class="bar"><h2>Vales regalo</h2><span class="legend"><button class="btn small" data-vl="volver">← Volver a Alumnos</button></span></div>`;
+  if(VL.err)return head+`<div class="aviso pend"><span>${esc(VL.err)}</span></div>`;if(!VL.ok)return head+`<p class="note">Cargando…</p>`;
+  const L=VL.docs,cuenta=e=>L.filter(v=>v.estado===e).length,libres=L.filter(v=>v.estado==="libre");
+  const usados=L.filter(v=>["canjeado","contactado","ficha"].includes(v.estado)).sort((a,b)=>(a.estado==="canjeado"?0:1)-(b.estado==="canjeado"?0:1)||String(b.canjeado||"").localeCompare(String(a.canjeado||"")));
+  const fila=v=>{const d=v.datos||{},tel=digitos(d.tel||"").slice(-9);
+    return `<div class="row" style="display:block;padding:10px 12px;border-top:1px solid var(--line)">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><b>N.º ${vlN(v)} · ${esc(titulo(d.alumno||""))}</b><span class="badge ${v.estado==="canjeado"?"b-no":"b-si"}">${VL_EST[v.estado]||v.estado}</span><span class="note">rellenado el ${fmtFecha(String(v.canjeado||"").slice(0,10))}</span></div>
+      <div class="note" style="margin:4px 0">${esc([d.nivel,d.curso].filter(Boolean).join(" · "))}${d.contacto?` · contacto: ${esc(d.contacto)}`:""} · tel. ${esc(d.tel||"")}${d.email?` · ${esc(d.email)}`:""}${d.horario?` · prefiere: ${esc(d.horario)}`:""}</div>
+      <div style="margin:4px 0;white-space:pre-wrap">${esc(d.motivo||"")}</div>
+      <span class="petbtns">${tel?`<a class="btn small primary" href="https://wa.me/34${tel}?text=${encodeURIComponent(vlMsg(v))}" target="_blank" rel="noopener">WhatsApp</a><a class="btn small" href="tel:${tel}">Llamar</a>`:""}
+        ${v.estado==="canjeado"?`<button class="btn small" data-vl="contactado" data-id="${esc(v.id)}">Contactado</button>`:""}
+        ${v.estado!=="ficha"?`<button class="btn small" data-vl="ficha" data-id="${esc(v.id)}">Crear ficha de alumno</button>`:v.alumno&&S.alumnos.has(v.alumno)?`<button class="btn small" data-vl="irficha" data-id="${esc(v.id)}">Ver ficha</button>`:""}</span></div>`};
+  const maxN=L.reduce((m,v)=>Math.max(m,+v.n||0),0),hoy=todayISO();
+  return head+`<p class="note">Cada vale lleva un <b>QR único</b>. La persona lo escanea con el móvil, ve qué hacemos (refuerzo educativo, sin logopedia), deja sus datos y para qué necesita las clases. Cada QR sirve <b>una sola vez</b>, y aquí te aparece para llamarla.</p>
+    <div class="stats" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px">${[["Creados",L.filter(v=>v.estado!=="anulado").length],["Sin usar",libres.length],["Por contactar",cuenta("canjeado")],["Contactados",cuenta("contactado")],["Con ficha",cuenta("ficha")]].map(([t,n])=>`<div class="panel" style="padding:10px 14px;min-width:120px"><b style="font-size:22px">${n}</b><br><span class="note">${t}</span></div>`).join("")}</div>
+    ${usados.length?`<div class="panel" style="padding:0;margin-bottom:12px;overflow:hidden"><div style="padding:10px 12px"><b>Vales rellenados</b></div>${usados.map(fila).join("")}</div>`:`<p class="note">Todavía nadie ha rellenado ningún vale.</p>`}
+    <div class="panel" id="vl-form" style="margin-bottom:12px;padding:12px"><b>Crear vales</b>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-top:8px">
+        <label style="display:flex;flex-direction:column;gap:4px;font-size:13px">Cuántos<input id="vl-n" type="number" min="1" max="200" value="20" style="width:80px"></label>
+        <label style="display:flex;flex-direction:column;gap:4px;font-size:13px">Evento<input id="vl-ev" value="Evento solidario" maxlength="80" style="width:220px"></label>
+        <label style="display:flex;flex-direction:column;gap:4px;font-size:13px">Sesiones<input id="vl-ses" type="number" min="1" max="20" value="3" style="width:70px"></label>
+        <label style="display:flex;flex-direction:column;gap:4px;font-size:13px">Válidos hasta<input id="vl-hasta" type="date" value="${String(+hoy.slice(0,4)+1)}-06-30" min="${hoy}"></label>
+        <button class="btn primary" data-vl="crear">Crear vales</button></div>
+      <p class="note" style="margin:8px 0 0">Se numeran seguidos${maxN?` (el siguiente será el n.º ${String(maxN+1).padStart(3,"0")})`:""}. Después imprímelos aquí abajo.</p></div>
+    <div class="panel" style="margin-bottom:12px;padding:12px"><b>Imprimir vales sin usar</b> <span class="note">(${libres.length})</span>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-top:8px">
+        <label style="display:flex;flex-direction:column;gap:4px;font-size:13px">Del n.º<input id="vl-de" type="number" min="1" value="${libres.length?+libres[0].n:""}" style="width:80px"></label>
+        <label style="display:flex;flex-direction:column;gap:4px;font-size:13px">al n.º<input id="vl-a" type="number" min="1" value="${libres.length?+libres[libres.length-1].n:""}" style="width:80px"></label>
+        <button class="btn primary" data-vl="imprimir"${libres.length?"":" disabled"}>Imprimir (2 por hoja A4)</button></div>
+      <p class="note" style="margin:8px 0 0">Sale el diseño del vale con el QR y el número arriba a la izquierda. También puedes guardarlo como PDF para la imprenta. Si preferís otro diseño, descarga solo el QR de cada vale.</p>
+      ${libres.length?`<details style="margin-top:8px"><summary class="note">Ver los ${libres.length} vales sin usar</summary><div style="max-height:320px;overflow:auto">${libres.map(v=>`<div class="row" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:4px 0;border-top:1px solid var(--line)"><b style="min-width:70px">N.º ${vlN(v)}</b><span class="note grow">${esc(v.evento||"")}${v.hasta?` · hasta el ${fmtFecha(v.hasta)}`:""}</span><button class="btn small" data-vl="qr" data-id="${esc(v.id)}">QR</button><button class="btn small" data-vl="vale" data-id="${esc(v.id)}">Vale</button><a class="btn small" href="${esc(vlUrl(v))}" target="_blank" rel="noopener" title="Abre la página que verá la persona (no la rellenes o el vale quedará usado)">Ver página</a><button class="btn small" data-vl="anular" data-id="${esc(v.id)}">Anular</button></div>`).join("")}</div></details>`:""}</div>`}
+document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.closest("[data-vl]");
+  if(!t)return;
+  if(S.role!=="dir")return;e.preventDefault();const a=t.dataset.vl,v=VL.docs.find(x=>x.id===t.dataset.id);
+  try{if(a==="abrir"){S.vales=true;S.view="alumnos";render();scrollTo(0,0)}
+    else if(a==="volver"){S.vales=false;render()}
+    else if(a==="crear"){t.disabled=true;await vlCrear()}
+    else if(a==="imprimir")await vlImprimir();
+    else if(a==="qr"&&v)vlBajar(await vlSoloQR(v),`vale-${vlN(v)}-qr.png`);
+    else if(a==="vale"&&v)vlBajar(await vlVale(v),`vale-${vlN(v)}.jpg`,"image/jpeg");
+    else if(a==="anular"&&v){if(confirm(`¿Anular el vale n.º ${vlN(v)}? Su QR dejará de funcionar.`)){await S.db.doc("vales/"+v.id).update({estado:"anulado",anulado:nowISO()});toast("Anulado")}}
+    else if(a==="contactado"&&v){await S.db.doc("vales/"+v.id).update({estado:"contactado",contactado:nowISO(),contactadoPor:quienSoy()})}
+    else if(a==="irficha"&&v){S.vales=false;S.view="alumnos";S.sel=v.alumno;render()}
+    else if(a==="ficha"&&v){const d=v.datos||{};if(!confirm(`¿Crear la ficha de ${titulo(d.alumno||"")}?`))return;t.disabled=true;
+      const id=await crearAlumno(String(d.alumno||"").toUpperCase());if(!id){toast("No se ha podido crear la ficha.");return}
+      const niv=/primaria/i.test(d.nivel)?"Primaria":/eso/i.test(d.nivel)?"ESO":/bachiller/i.test(d.nivel)?"Bachillerato":/univers/i.test(d.nivel)?"Universidad":/adult/i.test(d.nivel)?"Adultos":"Otro";
+      const tel=digitos(d.tel||"");await save(id,{...(tel?{telefonos:[tel]}:{}),nivel:niv});
+      await S.db.doc("vales/"+v.id).update({estado:"ficha",alumno:id,fichaT:nowISO()});
+      if(typeof registrar==="function")registrar("Vale regalo",id,`Vale n.º ${vlN(v)} (${v.sesiones||3} sesiones gratis). ${String(d.motivo||"").slice(0,200)}`);
+      toast("Ficha creada. Ponle el horario de sus sesiones de prueba.");S.vales=false;S.view="alumnos";S.sel=id;render()}}
+  catch(err){toast(/perm/i.test(String((err&&err.fb)||"")+" "+(err&&err.message))?"Faltan permisos: publica en Firebase las reglas nuevas (bloque «vales»).":(err&&err.message)||"No se ha podido hacer.")}});
+document.addEventListener("click",e=>{if(e.target.closest&&e.target.closest("header nav button,[data-ngrp]"))S.vales=false},true);

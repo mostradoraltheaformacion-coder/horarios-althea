@@ -487,8 +487,51 @@ if(CITA)setTimeout(()=>paginaCita(""),0);
    preins/<token> y se envían los datos, la firma y la conformidad (las reglas solo dejan pasar de «enviada» a «completada»). */
 const PRE=(new URLSearchParams(location.search).get("pre")||"").replace(/[^a-z0-9]/gi,"").slice(0,40);
 if(PRE){window.__pre={get:async()=>{const s=await getDoc(doc(fs,"preins/"+PRE));return s.exists()?s.data():null},enviar:async d=>{await updateDoc(doc(fs,"preins/"+PRE),d)}};setTimeout(()=>window.__preResolver&&window.__preResolver(),0)}
+/* 30/11/2026: VALES REGALO (evento solidario). Cada vale impreso lleva un QR con URL_APP/?vale=<token>. Sin usuario: la persona
+   ve qué hacemos, rellena sus datos y para qué necesita las clases, y se guarda en vales/<token> (las reglas solo dejan pasar
+   de «libre» a «canjeado», una vez y antes de la fecha de caducidad). Dirección lo ve en Alumnos → Vales regalo. */
+const VALE=(new URLSearchParams(location.search).get("vale")||"").replace(/[^a-z0-9]/gi,"").slice(0,40);
+const VALE_NIV=["Primaria","ESO","Bachillerato","FP o prueba de acceso","Universidad","Adulto","Otro"];
+async function paginaVale(msg){const app=$("#app");if(!app)return;document.body.classList.add("home");let v=null;
+  try{const s=await getDoc(doc(fs,"vales/"+VALE));v=s.exists()?s.data():null}catch(_){v=null}
+  const pie=`<p class="note" style="text-align:center;margin-top:14px">Althea Formación · Calle Iro 5, Chiclana · <a href="tel:670087969">670 087 969</a></p>`;
+  const caja=h=>`<section class="login" style="max-width:560px">${`<div style="display:flex;justify-content:center;width:100%">${logo()}</div>`}${h}${pie}</section>`;
+  if(!v||v.estado==="anulado"){app.innerHTML=caja(`<div><h2>Vale no encontrado</h2><p class="note" style="font-size:15px">Este código no es válido. Llámanos al 670 087 969 y lo miramos.</p></div>`);return}
+  if(v.estado!=="libre"){app.innerHTML=caja(`<div><h2>¡Gracias!</h2><p style="font-size:16px">Ya tenemos tus datos para el <b>vale n.º ${esc(String(v.n||""))}</b>. Te llamaremos o escribiremos por WhatsApp en unos días para organizar tus ${esc(String(v.sesiones||3))} sesiones.</p><p class="note">Si tienes prisa, llámanos al 670 087 969.</p></div>`);return}
+  if(v.hastaMs&&Date.now()>v.hastaMs){app.innerHTML=caja(`<div><h2>Este vale ha caducado</h2><p class="note" style="font-size:15px">Era válido hasta el ${esc(String(v.hasta||"").split("-").reverse().join("/"))}. Llámanos al 670 087 969 y vemos qué podemos hacer.</p></div>`);return}
+  const ses=+v.sesiones||3;
+  app.innerHTML=caja(`<div style="text-align:left">
+    <h2 style="margin-bottom:4px">Vale regalo · ${ses} sesiones gratis</h2>
+    <p class="note" style="margin-top:0">Vale n.º ${esc(String(v.n||""))}${v.evento?` · ${esc(v.evento)}`:""}${v.hasta?` · válido hasta el ${esc(String(v.hasta).split("-").reverse().join("/"))}`:""}</p>
+    <p style="font-size:15px">En <b>Althea Formación</b> damos <b>clases de refuerzo educativo</b> en grupos reducidos o individuales, con un seguimiento cercano de cada alumno:</p>
+    <ul style="font-size:15px;margin:6px 0 10px 18px;padding:0">
+      <li>Apoyo escolar en <b>Primaria, ESO y Bachillerato</b>: todas las asignaturas, deberes y preparación de exámenes.</li>
+      <li><b>Técnicas de estudio</b>, organización y hábitos de trabajo.</li>
+      <li>Preparación de <b>pruebas de acceso</b> y apoyo a estudiantes de FP, universidad y adultos.</li></ul>
+    <p class="note" style="margin-top:0">Este vale es para clases de refuerzo; no incluye logopedia.</p>
+    <h3 style="margin:14px 0 6px">Déjanos tus datos y te llamamos</h3>
+    ${msg?`<p role="alert" style="color:#b3261e;font-size:15px">${esc(msg)}</p>`:""}
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <label>Nombre y apellidos del alumno o alumna *<input id="vl-al" autocomplete="off" maxlength="80" style="width:100%"></label>
+      <label>Curso o nivel *<select id="vl-niv" style="width:100%"><option value="">Elige…</option>${VALE_NIV.map(n=>`<option>${n}</option>`).join("")}</select></label>
+      <label>Curso exacto (p. ej. 3.º de Primaria, 2.º de ESO)<input id="vl-curso" maxlength="40" style="width:100%"></label>
+      <label>Persona de contacto (madre, padre… si es menor)<input id="vl-con" maxlength="80" style="width:100%"></label>
+      <label>Teléfono (WhatsApp) *<input id="vl-tel" type="tel" inputmode="tel" maxlength="20" style="width:100%"></label>
+      <label>Correo electrónico<input id="vl-mail" type="email" maxlength="80" style="width:100%"></label>
+      <label>¿Para qué necesita las clases? *<textarea id="vl-mot" rows="4" maxlength="800" style="width:100%" placeholder="Asignaturas, dificultades, exámenes que se acercan, objetivo…"></textarea></label>
+      <label>Días y horas que le vienen mejor<input id="vl-hor" maxlength="120" style="width:100%" placeholder="Ej.: lunes y miércoles por la tarde"></label>
+      <label style="display:flex;gap:8px;align-items:flex-start;font-size:14px"><input type="checkbox" id="vl-ok" style="margin-top:3px"> <span>Acepto que Althea Formación guarde estos datos para contactarme sobre este vale y organizar las clases. No se usarán para nada más ni se cederán a nadie.</span></label>
+      <button class="btn primary" id="vl-env" style="font-size:16px;padding:12px">Enviar</button></div></div>`);
+  const g=id=>String(($("#"+id)||{}).value||"").trim();
+  $("#vl-env").onclick=async()=>{const d={alumno:g("vl-al"),nivel:g("vl-niv"),curso:g("vl-curso"),contacto:g("vl-con"),tel:g("vl-tel"),email:g("vl-mail"),motivo:g("vl-mot"),horario:g("vl-hor")};
+    const falta=!d.alumno?"Pon el nombre del alumno.":!d.nivel?"Elige el curso o nivel.":String(d.tel).replace(/\D/g,"").length<9?"Pon un teléfono válido.":!d.motivo?"Cuéntanos para qué necesita las clases.":!($("#vl-ok")||{}).checked?"Marca la casilla de aceptación de datos.":"";
+    if(falta){const keep={...d};await paginaVale(falta);for(const [k,id] of [["alumno","vl-al"],["nivel","vl-niv"],["curso","vl-curso"],["contacto","vl-con"],["tel","vl-tel"],["email","vl-mail"],["motivo","vl-mot"],["horario","vl-hor"]]){const e=$("#"+id);if(e)e.value=keep[k]}return}
+    const b=$("#vl-env");b.disabled=true;b.textContent="Enviando…";
+    try{await updateDoc(doc(fs,"vales/"+VALE),{datos:d,estado:"canjeado",canjeado:new Date().toISOString()});await paginaVale("")}
+    catch(_){b.disabled=false;b.textContent="Enviar";alert("No se ha podido enviar. Comprueba la conexión e inténtalo de nuevo, o llámanos al 670 087 969.")}}}
+if(VALE)setTimeout(()=>paginaVale(""),0);
 onAuthStateChanged(auth,async u=>{
-  if(CITA||PRE)return;
+  if(CITA||PRE||VALE)return;
   if(!primera||arrancado)return;primera=false;
   try{if(sessionStorage.getItem("fbmsg")){L.err=sessionStorage.getItem("fbmsg");sessionStorage.removeItem("fbmsg")}}catch(_){}
   if(u){try{await arrancar();return}catch(e){try{await signOut(auth)}catch(_){}L.err=e&&e.message==="caducada"?"caducada":"";}}

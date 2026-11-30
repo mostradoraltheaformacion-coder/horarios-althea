@@ -886,7 +886,7 @@ function vGastos(){
   ${GB.err?`<div class="aviso pend" style="display:block">${esc(GB.err)}</div>`:""}
   <div class="bar" style="gap:8px;flex-wrap:wrap"><button class="btn" data-gb="prev" style="order:8;margin-left:auto">Previsión fin de mes</button><button class="btn" data-gb="rent" style="order:9">Rentabilidad</button><button class="btn" data-gb="inf" style="order:10">Informe del mes</button><label class="btn primary" style="cursor:pointer">Subir extractos del Sabadell (.xls)<input type="file" id="gb-file" accept=".xls,.xlsx" multiple hidden></label>
     <label class="btn" style="cursor:pointer" title="Desde Argos: el PDF con todas las facturas del mes y el listado de facturas. Se pueden subir los dos a la vez.">Subir facturas de venta de Argos (PDF)<input type="file" id="gb-ventas" accept=".pdf,application/pdf" multiple hidden></label>
-    <label class="btn" style="cursor:pointer" title="Argos → Caja → exportar a Excel (un día o varios). Sirve para cuadrar lo cobrado con tarjeta con las liquidaciones del TPV.">Subir caja de Argos (.xls)<input type="file" id="gb-acaja" accept=".xls,.xlsx" multiple hidden></label>
+    <label class="btn" style="cursor:pointer" title="Argos → Caja → exportar a Excel (un día o varios). Sirve para cuadrar lo cobrado con tarjeta con las liquidaciones del TPV.">Subir caja de Argos (.xls y PDF)<input type="file" id="gb-acaja" accept=".xls,.xlsx,.pdf,application/pdf" multiple hidden></label>
     <label class="btn" style="cursor:pointer" title="Justificantes del banco, facturas de proveedores, nóminas, listado de costes (PDF o Excel) y TC1 de A3: todos juntos. Cada uno va a su movimiento.">Subir documentos (PDF)<input type="file" id="gb-justf" accept=".pdf,application/pdf,.xls,.xlsx" multiple hidden></label>
     <span class="note">Banca online → la cuenta → Movimientos → elige las fechas → Exportar a Excel. Puedes subir las dos cuentas a la vez; si un periodo ya estaba, solo se añaden los movimientos nuevos. En «Subir documentos» puedes arrastrar de una vez los justificantes del banco, las facturas y lo que manda A3 (nóminas, listado de costes y TC1): cada uno va a su movimiento.</span></div>
   ${imp}${vJustRes()}${vDocsPend()}${vVentasRes()}${vCuadreTarjeta()}${(()=>{const sj=movsTodos().filter(necesitaJust),ms2=[...new Set(sj.map(m=>m.mes))].sort();return sj.length&&!GB.just?`<div class="aviso pend" style="display:block;margin-bottom:10px"><b>${sj.length} movimiento${sj.length===1?"":"s"} sin todos sus documentos</b> (justificante del banco y factura, nómina o TC1): ${ms2.map(k=>{const n=sj.filter(m=>m.mes===k).length;return `<a href="#" data-gb="versj" data-v="${k}">${mesTxt(k)} (${n})</a>`}).join(" · ")}. Súbelos todos juntos con «Subir documentos» o adjúntalos en cada movimiento.</div>`:""})()}
@@ -968,7 +968,27 @@ function leerCajaArgos(filas){const i=filas.findIndex(r=>r.some(c=>/^f\.?\s*cobr
   const out=[];for(const r of filas.slice(i+1)){const f=acjFecha(r[c.fc]);const imp=typeof r[c.imp]==="number"?r[c.imp]:gtNum(String(r[c.imp]||""));if(!f||imp==null||isNaN(imp))continue;
     out.push({dia:f.f,h:f.h,o:String(r[c.o]||"").trim(),num:String(r[c.num]||"").trim(),tit:String(r[c.tit]||"").replace(/\s+/g," ").trim(),c:String(r[c.con]||"").replace(/\s+/g," ").trim().slice(0,80),fp:String(r[c.fp]||"").trim(),imp:r2(imp)})}
   return out}
-async function subirCajaArgos(files){try{await cargarJs(XLSXJS)}catch(_){toast("No se ha podido cargar el lector de Excel");return}
+/* 30/11/2026 (titular): el Excel de la caja de Argos no trae las líneas manuales (apertura, DESCUADRE, retiradas, entradas); el PDF
+   «Caja detalle» sí. Del PDF se guardan solo esas líneas (titular «---») en banco/<mes>.argosCajaM.<día>; los cobros siguen saliendo del Excel. */
+function leerCajaArgosPdf(pags){const out=[];let fp="Contado",dentro=false;
+  for(const l of pags.flat()){const z=l.replace(/\s/g,"").toLowerCase();
+    if(z==="cajadetalle"){dentro=true;continue}if(/^cajaagrupado/.test(z)){dentro=false;continue}if(!dentro)continue;
+    if(["contado","tarjeta","bizum","transferencia","domiciliacion","domiciliación","cheque"].includes(z)){fp=l.replace(/\s+/g,"");fp=fp[0].toUpperCase()+fp.slice(1).toLowerCase();continue}
+    const m=l.match(/^(\d\d\/\d\d\/\d{4})\s+\d\d\/\d\d\/\d{4}\s+-?\s*---\s+(.+?)\s+(-?\s*[\d.]+,\d\d)\s*€?$/);if(!m)continue;
+    const imp=+m[3].replace(/\s/g,"").replace(/\./g,"").replace(",",".");if(imp==null||isNaN(imp))continue;
+    out.push({dia:isoES(m[1]),c:m[2].replace(/\s+/g," ").trim().slice(0,80),cz:m[2].replace(/\s/g,"").toUpperCase().slice(0,80),fp,imp:r2(imp)})}
+  return out}
+async function subirCajaArgosPdf(files){const dias={};let malos=0;
+  for(const f of files){try{const l=leerCajaArgosPdf(await pdfLineas(f));if(!l.length){malos++;continue}for(const x of l)(dias[x.dia]=dias[x.dia]||[]).push(x)}catch(e){console.error(e);malos++}}
+  const ks=Object.keys(dias).sort();if(!ks.length){toast(malos?"No encuentro líneas manuales (apertura, descuadre…) en ese PDF: tiene que ser el «Caja detalle» de Argos":"El PDF no tiene líneas manuales");return}
+  try{for(const k of ks){const mes=k.slice(0,7),ref=S.db.doc("banco/"+mes),v={t:nowISO(),por:quienSoy(),m:dias[k].map(({dia,...x})=>x)};
+      const sn=await ref.get();if(sn.exists)await ref.update({["argosCajaM."+k]:v});else await ref.set({mes,argosCajaM:{[k]:v}})}
+    const nd=Object.values(dias).flat().filter(x=>/DESCUADRE/.test(x.cz)).length;
+    toast(`Caja de Argos (PDF): ${ks.map(k=>fmtFecha(k)).join(", ")} · ${Object.values(dias).flat().length} líneas manuales${nd?` · ${nd} descuadre${nd===1?"":"s"}`:""}. Los cobros se leen del Excel.`);render()}
+  catch(e){console.error(e);toast("No se ha podido guardar la caja de Argos (PDF)")}}
+async function subirCajaArgos(files){const pdfs=files.filter(f=>/\.pdf$/i.test(f.name)||f.type==="application/pdf");files=files.filter(f=>!pdfs.includes(f));
+  if(pdfs.length)await subirCajaArgosPdf(pdfs);if(!files.length)return;
+  try{await cargarJs(XLSXJS)}catch(_){toast("No se ha podido cargar el lector de Excel");return}
   const dias={};let malos=0;
   for(const f of files){try{const wb=window.XLSX.read(await f.arrayBuffer(),{type:"array"});const filas=window.XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:""});
       const l=leerCajaArgos(filas);if(!l||!l.length){malos++;continue}for(const x of l)(dias[x.dia]=dias[x.dia]||[]).push(x)}catch(e){console.error(e);malos++}}
@@ -3415,6 +3435,11 @@ function descItems(){const out=[],add=x=>{x.k=hashTxt(x.src);out.push(x)},desde=
   {const AC=argosCajaDias();for(const d of Object.keys(AC).sort()){if(d<desde)continue;(AC[d].f||[]).forEach((x,i)=>{if(!/DESCUADRE/i.test(String(x.c||"")+" "+String(x.o||"")))return;
     add({src:`acjd|${d}|${i}|${x.imp}`,h:x.h||"",tipo:esTarj(x.fp)?"Tarjeta":/bizum/i.test(x.fp||"")?"Bizum":/transf/i.test(x.fp||"")?"Transferencia":"Efectivo",fecha:d,imp:+x.imp||0,
       det:`Descuadre apuntado en la caja de Argos: «${x.c||"Descuadre"}»${x.h?" a las "+x.h:""}. ${(+x.imp||0)<0?"Falta ese dinero en la caja: busca qué cobro no se apuntó o se apuntó con otra forma de pago":"Sobra ese dinero en la caja: busca qué cobro falta por apuntar"}`})})}}
+  /* 30/11/2026: descuadres de las líneas manuales del PDF «Caja detalle» de Argos */
+  for(const d of GB.docs)for(const [dia,v] of Object.entries(d.argosCajaM||{})){if(!v||!Array.isArray(v.m)||dia<desde)continue;
+    v.m.forEach((x,i)=>{if(!/DESCUADRE/.test(x.cz||String(x.c||"").replace(/\s/g,"").toUpperCase()))return;
+      add({src:`acjm|${dia}|${i}|${x.imp}`,tipo:esTarj(x.fp)?"Tarjeta":/bizum/i.test(x.fp||"")?"Bizum":/transf/i.test(x.fp||"")?"Transferencia":"Efectivo",fecha:dia,imp:+x.imp||0,
+        det:`Descuadre apuntado en la caja de Argos: «${x.cz==="DESCUADRE"?"DESCUADRE":(x.c||"Descuadre")}». ${(+x.imp||0)<0?"Falta ese dinero en la caja: busca qué cobro no se apuntó o se apuntó con otra forma de pago":"Sobra ese dinero en la caja: busca qué cobro falta por apuntar"}`})})}
   /* bizum y transferencias sin alumno */
   for(const m of movsTodos())if(["bizum","transf"].includes(m.cat)&&m.importe>0&&String(m.fv||"")>=desde&&!m.enl&&!enlaceCobro(m).length)
     add({src:`mov|${m.mes}|${m.id}`,tipo:m.cat==="bizum"?"Bizum":"Transferencia",fecha:m.fv,imp:m.importe,det:`${m.concepto}${m.ordenante?" · "+titulo(String(m.ordenante).toLowerCase()):""}${m.obs?" · «"+m.obs+"»":""}`,mov:m});

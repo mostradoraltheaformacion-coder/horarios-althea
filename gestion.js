@@ -866,7 +866,7 @@ function vEfectivoSem(mes,E){E=E||semanasEfectivo(mes);
     ${E.sem.map(w=>`<tr><td style="white-space:nowrap">${fmtFecha(w.desde).slice(0,5)}${w.hasta!==w.desde?` – ${fmtFecha(w.hasta).slice(0,5)}`:""}</td><td style="text-align:right">${eur(w.cob)}</td><td style="text-align:right">${w.ing?eur(w.ing):"—"}${w.nIng>1?` <span class="note">(${w.nIng})</span>`:""}</td><td style="text-align:right;${Math.abs(w.acum)>0.5?"color:var(--warn);font-weight:600":""}">${eurS(w.acum)}</td></tr>`).join("")}
     <tr style="font-weight:700"><td>Total del mes</td><td style="text-align:right">${eur(E.cob)}</td><td style="text-align:right">${eur(E.ing)}</td><td style="text-align:right">${eurS(E.sinIng)}</td></tr></tbody></table>`}
 function vGastos(){
-  if(!gbVer())return `<div class="empty">Solo dirección.</div>`;gbEscuchar();nmEscuchar();cajaEscuchar();if(typeof preEscuchar==="function")try{preEscuchar()}catch(_){}if(NM.ok&&GB.ok&&!NM.enl){NM.enl=true;setTimeout(nmEnlazarPendientes,1500)}imEscuchar();if(IM.ok&&GB.ok)setTimeout(imEnlazar,2500);if(GB.inf)return vInforme();if(GB.rent)return vRentabilidad();if(GB.prev)return vPrevision();
+  if(!gbVer())return `<div class="empty">Solo dirección.</div>`;gbEscuchar();nmEscuchar();cajaEscuchar();if(typeof preEscuchar==="function")try{preEscuchar()}catch(_){}if(NM.ok&&GB.ok&&!NM.enl){NM.enl=true;setTimeout(nmEnlazarPendientes,1500)}imEscuchar();if(IM.ok&&GB.ok)setTimeout(imEnlazar,2500);if(GB.inf)return vInforme();if(GB.rent)return vRentabilidad();if(GB.prev)return vPrevision();if(GB.res)return vResumen();
   const ms=mesesBanco();if(!GB.mes||!ms.includes(GB.mes)){const n=k=>Object.keys((GB.docs.find(d=>d.id===k)||{}).movs||{}).length;GB.mes=ms.find(k=>n(k)>=10)||ms[0]||""}const mes=GB.mes;
   const todos=movsTodos(),delMes=todos.filter(m=>m.mes===mes),cuentas=[...new Set(todos.map(m=>m.cuenta))].sort();
   const q=nzC(GB.q);
@@ -884,7 +884,7 @@ function vGastos(){
       <div class="row" style="gap:8px;margin-top:8px">${GB.imp.err||!GB.imp.res.some(x=>x.nuevos)?"":`<button class="btn small primary" data-gb="impok">Guardar ${GB.imp.res.reduce((s,x)=>s+x.nuevos,0)} movimientos nuevos</button>`}<button class="btn small" data-gb="impno">${GB.imp.err||!GB.imp.res.some(x=>x.nuevos)?"Cerrar":"Cancelar"}</button></div></div>`:"";
   return `<div class="bar"><h2>Gastos y banco</h2><span class="legend">Extractos del Banco Sabadell</span></div>
   ${GB.err?`<div class="aviso pend" style="display:block">${esc(GB.err)}</div>`:""}
-  <div class="bar" style="gap:8px;flex-wrap:wrap"><button class="btn" data-gb="prev" style="order:8;margin-left:auto">Previsión fin de mes</button><button class="btn" data-gb="rent" style="order:9">Rentabilidad</button><button class="btn" data-gb="inf" style="order:10">Informe del mes</button><label class="btn primary" style="cursor:pointer">Subir extractos del Sabadell (.xls)<input type="file" id="gb-file" accept=".xls,.xlsx" multiple hidden></label>
+  <div class="bar" style="gap:8px;flex-wrap:wrap"><button class="btn" data-gb="prev" style="order:8">Previsión fin de mes</button><button class="btn primary" data-gb="res" style="order:7;margin-left:auto">Resumen por periodos</button><button class="btn" data-gb="rent" style="order:9">Rentabilidad</button><button class="btn" data-gb="inf" style="order:10">Informe del mes</button><label class="btn primary" style="cursor:pointer">Subir extractos del Sabadell (.xls)<input type="file" id="gb-file" accept=".xls,.xlsx" multiple hidden></label>
     <label class="btn" style="cursor:pointer" title="Desde Argos: el PDF con todas las facturas del mes y el listado de facturas. Se pueden subir los dos a la vez.">Subir facturas de venta de Argos (PDF)<input type="file" id="gb-ventas" accept=".pdf,application/pdf" multiple hidden></label>
     <label class="btn" style="cursor:pointer" title="Argos → Caja → exportar a Excel (un día o varios). Sirve para cuadrar lo cobrado con tarjeta con las liquidaciones del TPV.">Subir caja de Argos (.xls y PDF)<input type="file" id="gb-acaja" accept=".xls,.xlsx,.pdf,application/pdf" multiple hidden></label>
     <label class="btn" style="cursor:pointer" title="Justificantes del banco, facturas de proveedores, nóminas, listado de costes (PDF o Excel) y TC1 de A3: todos juntos. Cada uno va a su movimiento.">Subir documentos (PDF)<input type="file" id="gb-justf" accept=".pdf,application/pdf,.xls,.xlsx" multiple hidden></label>
@@ -1958,6 +1958,9 @@ document.head.insertAdjacentHTML("beforeend",`<style>#informe h3{font-family:var
 body.printinf #informe{border:0;box-shadow:none;padding:0}body.printinf{background:#fff}body.printinf #informe .stat{border:1px solid #ccc}@page{margin:14mm}}</style>`);
 document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.closest("[data-gb]");if(!t||!gbVer())return;const act=t.dataset.gb;
   if(act==="rent"){e.preventDefault();GB.rent=true;GB.inf=false;GB.prev=false;render();scrollTo(0,0);return}
+  if(act==="res"){e.preventDefault();GB.res=true;GB.rent=false;GB.inf=false;GB.prev=false;render();scrollTo(0,0);return}
+  if(act==="resno"){e.preventDefault();GB.res=false;render();return}
+  if(act==="resper"){e.preventDefault();RS.per=t.dataset.k;render();return}
   if(act==="prev"){e.preventDefault();GB.prev=true;GB.rent=false;GB.inf=false;render();scrollTo(0,0);return}
   if(act==="prevno"){e.preventDefault();GB.prev=false;render();return}
   if(act==="rentno"){e.preventDefault();GB.rent=false;render();return}
@@ -4221,3 +4224,94 @@ document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.c
       toast("Ficha creada. Ponle el horario de sus sesiones de prueba.");S.vales=false;S.view="alumnos";S.sel=id;render()}}
   catch(err){toast(/perm/i.test(String((err&&err.fb)||"")+" "+(err&&err.message))?"Faltan permisos: publica en Firebase las reglas nuevas (bloque «vales»).":(err&&err.message)||"No se ha podido hacer.")}});
 document.addEventListener("click",e=>{if(e.target.closest&&e.target.closest("header nav button,[data-ngrp]"))S.vales=false},true);
+
+/* ============================================================================================
+   30/11/2026 (titular): RESUMEN POR PERIODOS en Contabilidad. Dos periodos con estructura distinta:
+   el CURSO (septiembre–junio) y el VERANO (julio–agosto: bonos y cursos propios, 2 o 3 profesoras).
+   Con los datos que ya tiene la app (banco clasificado, datosInforme de cada mes): ingresos, gastos y resultado por mes,
+   resultado acumulado, gastos por categoría, ingresos por forma de cobro y comparación curso/verano (media mensual).
+   Solo meses desde que la app lleva las cuentas (docDesde). Gráficos en SVG propio, con tooltip al pasar el ratón.
+   ============================================================================================ */
+const PER_NOM=["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
+function perDe(mes){const y=+mes.slice(0,4),m=+mes.slice(5,7);return m===7||m===8?{k:`v${y}`,tipo:"verano",y}:{k:`c${m>=9?y:y-1}`,tipo:"curso",y:m>=9?y:y-1}}
+function perMeses(p){const y=+p.slice(1);return p[0]==="v"?[`${y}-07`,`${y}-08`]:[9,10,11,12].map(m=>`${y}-${String(m).padStart(2,"0")}`).concat([1,2,3,4,5,6].map(m=>`${y+1}-0${m}`))}
+const perNombre=p=>p[0]==="v"?`Verano ${p.slice(1)} (jul–ago)`:`Curso ${p.slice(1)}-${String(+p.slice(1)+1).slice(2)} (sep–jun)`;
+const perMesTxt=m=>`${PER_NOM[+m.slice(5,7)-1]} ${m.slice(2,4)}`;
+function perDatos(p){const desde=String(docDesde()||"2026-10-01").slice(0,7),hoy=todayISO().slice(0,7),hay=new Set(mesesBanco());
+  return perMeses(p).map(mes=>{if(mes<desde||!hay.has(mes)||mes>hoy)return {mes,vacio:true,futuro:mes>hoy,antes:mes<desde};
+    const D=datosInforme(mes),g=Object.fromEntries(D.gastos);const pers=r2(["Nóminas","Seguridad Social empleadas","Seguridad Social autónomo"].reduce((s,k)=>s+(g[k]||0),0));
+    return {mes,ing:D.totIng,gas:D.totGas,res:D.res,pers,gastos:D.gastos,formas:[...D.ingBanco,...D.ingOtros],curso:mes===hoy}})}
+const RS={per:null};
+function vizCss(){return `<style>.viz{--s1:#257de0;--s2:#f47230;--s3:#00b894;--ink:var(--ink,#191919);--ink2:#666;--grid:rgba(0,0,0,.08);--surf:var(--surface,#fff)}
+  @media (prefers-color-scheme:dark){.viz{--s1:#338ced;--s2:#e76624;--s3:#00a888;--ink2:#9c9c9c;--grid:rgba(255,255,255,.1)}}
+  .viz svg text{font:12px var(--body,system-ui);fill:var(--ink2)} .viz .ttl{font-weight:600;font-size:15px;margin:0 0 2px} .viz .sub{color:var(--ink2);font-size:12.5px;margin:0 0 8px}
+  .viz .leg{display:flex;gap:14px;font-size:12.5px;color:var(--ink2);margin:0 0 6px} .viz .leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+  .viz [data-tip]{cursor:default} .viz [data-tip]:hover .mk{opacity:.8}
+  #viz-tip{position:fixed;z-index:9999;pointer-events:none;background:var(--surface,#fff);color:var(--ink,#191919);border:1px solid rgba(0,0,0,.15);border-radius:8px;padding:6px 9px;font-size:12.5px;box-shadow:0 4px 14px rgba(0,0,0,.15);white-space:nowrap;display:none}
+  .viz .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0 0 14px} .viz .tile{background:var(--surf);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+  .viz .tile b{display:block;font-size:22px;font-variant-numeric:tabular-nums} .viz .tile span{color:var(--ink2);font-size:12.5px}
+  .viz .card{background:var(--surf);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:0 0 14px;overflow-x:auto}
+  .viz .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px}</style>`}
+const vizEur=v=>{const n=Math.round(v);return (n<0?"−":"")+String(Math.abs(n)).replace(/\B(?=(\d{3})+(?!\d))/g,".")+" €"};
+function vizEje(min,max){const span=max-min||1,p=Math.pow(10,Math.floor(Math.log10(span/4))),st=[1,2,2.5,5,10].map(k=>k*p).find(s=>span/s<=5)||p*10;
+  const a=Math.floor(min/st)*st,b=Math.ceil(max/st)*st,t=[];for(let v=a;v<=b+1e-9;v+=st)t.push(Math.round(v));return {a,b,t}}
+/* barras agrupadas ingresos/gastos por mes (un eje en €) */
+function vizBarrasMes(F){const W=1000,H=250,L=58,R=10,T=10,B=28,iw=W-L-R,ih=H-T-B;
+  const vals=F.filter(f=>!f.vacio).flatMap(f=>[f.ing,f.gas]),E=vizEje(0,Math.max(1,...vals)),y=v=>T+ih-(v-E.a)/(E.b-E.a)*ih,bw=Math.min(22,iw/F.length/2-6);
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="100%" style="min-width:640px" role="img" aria-label="Ingresos y gastos por mes">`;
+  for(const v of E.t)s+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end">${vizEur(v).replace(" €","")}</text>`;
+  F.forEach((f,i)=>{const cx=L+iw*(i+.5)/F.length;s+=`<text x="${cx}" y="${H-8}" text-anchor="middle">${perMesTxt(f.mes)}${f.curso?"*":""}</text>`;
+    if(f.vacio){s+=`<text x="${cx}" y="${T+ih-6}" text-anchor="middle" style="font-size:10.5px">${f.antes?"sin datos":f.futuro?"—":"sin extracto"}</text>`;return}
+    const tip=`${perMesTxt(f.mes)}${f.curso?" (en curso)":""}|Ingresos: ${eur(f.ing)}|Gastos: ${eur(f.gas)}|Resultado: ${eur(f.res)}`;
+    const bar=(x,v,c)=>{const h=Math.max(0,y(E.a)-y(v)),r=Math.min(4,h);return `<path class="mk" d="M${x},${y(E.a)} v${-(h-r)} q0,${-r} ${r},${-r} h${bw-2*r} q${r},0 ${r},${r} v${h-r} z" fill="${c}"/>`};
+    s+=`<g data-tip="${esc(tip)}"><rect x="${cx-bw-6}" y="${T}" width="${2*bw+12}" height="${ih}" fill="transparent"/>${bar(cx-bw-1,f.ing,"var(--s1)")}${bar(cx+1,f.gas,"var(--s2)")}</g>`});
+  return s+`<line x1="${L}" x2="${W-R}" y1="${y(0)}" y2="${y(0)}" stroke="var(--ink2)" stroke-opacity=".5"/></svg>`}
+/* resultado acumulado (línea) */
+function vizAcum(F){const W=1000,H=220,L=58,R=12,T=26,B=28,iw=W-L-R,ih=H-T-B;let ac=0;const P=[];
+  F.forEach((f,i)=>{if(!f.vacio){ac=r2(ac+f.res);P.push({i,v:ac,f})}});const E=vizEje(Math.min(0,...P.map(p=>p.v)),Math.max(0,...P.map(p=>p.v),1)),y=v=>T+ih-(v-E.a)/(E.b-E.a)*ih,x=i=>L+iw*(i+.5)/F.length;
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="100%" style="min-width:640px" role="img" aria-label="Resultado acumulado">`;
+  for(const v of E.t)s+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end">${vizEur(v).replace(" €","")}</text>`;
+  s+=`<line x1="${L}" x2="${W-R}" y1="${y(0)}" y2="${y(0)}" stroke="var(--ink2)" stroke-opacity=".5"/>`;F.forEach((f,i)=>s+=`<text x="${x(i)}" y="${H-8}" text-anchor="middle">${perMesTxt(f.mes)}</text>`);
+  if(P.length>1)s+=`<polyline points="${P.map(p=>`${x(p.i)},${y(p.v)}`).join(" ")}" fill="none" stroke="var(--s3)" stroke-width="2" stroke-linejoin="round"/>`;
+  for(const p of P)s+=`<g data-tip="${esc(`Hasta ${perMesTxt(p.f.mes)}|Resultado acumulado: ${eur(p.v)}|Ese mes: ${eur(p.f.res)}`)}"><circle cx="${x(p.i)}" cy="${y(p.v)}" r="14" fill="transparent"/><circle class="mk" cx="${x(p.i)}" cy="${y(p.v)}" r="4.5" fill="var(--s3)" stroke="var(--surf)" stroke-width="2"/></g>`;
+  if(P.length){const u=P[P.length-1];s+=`<text x="${x(u.i)+8}" y="${y(u.v)-8}" style="fill:var(--ink);font-weight:600">${vizEur(u.v)}</text>`}
+  return s+`</svg>`}
+/* barras horizontales de un solo color (gastos por categoría / ingresos por forma) */
+function vizBarrasH(items,color,tot){if(!items.length)return `<p class="note">Sin datos.</p>`;const W=520,rowH=26,L=210,R=90,H=items.length*rowH+6,mx=Math.max(...items.map(x=>x[1]));
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px" role="img">`;
+  items.forEach(([l,v],i)=>{const yy=i*rowH+4,w=Math.max(2,(W-L-R)*v/mx),r=Math.min(4,w/2);
+    s+=`<g data-tip="${esc(`${l}|${eur(v)}${tot?` · ${Math.round(v/tot*100)} %`:""}`)}"><rect x="0" y="${yy}" width="${W}" height="${rowH-2}" fill="transparent"/><text x="${L-8}" y="${yy+15}" text-anchor="end" style="fill:var(--ink)">${esc(l.length>30?l.slice(0,29)+"…":l)}</text>
+      <path class="mk" d="M${L},${yy+4} h${w-r} q${r},0 ${r},${r} v${rowH-10-2*r} q0,${r} ${-r},${r} h${-(w-r)} z" fill="${color}"/><text x="${L+w+6}" y="${yy+15}">${vizEur(v)}${tot?` · ${Math.round(v/tot*100)} %`:""}</text></g>`});
+  return s+`</svg>`}
+function vizTipInit(){if(window.__vizTip)return;window.__vizTip=1;const tip=document.createElement("div");tip.id="viz-tip";document.body.appendChild(tip);
+  document.addEventListener("mousemove",e=>{const g=e.target.closest&&e.target.closest(".viz [data-tip]");if(!g){tip.style.display="none";return}
+    const p=g.dataset.tip.split("|");tip.innerHTML=`<b>${esc(p[0])}</b>${p.slice(1).map(x=>`<br>${esc(x)}`).join("")}`;tip.style.display="block";
+    const r=tip.getBoundingClientRect();tip.style.left=Math.min(innerWidth-r.width-8,e.clientX+14)+"px";tip.style.top=Math.max(8,e.clientY-r.height-10)+"px"})}
+function vResumen(){vizTipInit();
+  const desde=String(docDesde()||"2026-10-01").slice(0,7),hoy=todayISO().slice(0,7);
+  const ks=[...new Set([...mesesBanco().filter(m=>m>=desde&&m<=hoy).map(m=>perDe(m).k),perDe(hoy).k])].sort().reverse();
+  if(!RS.per||!ks.includes(RS.per))RS.per=perDe(hoy).k;const p=RS.per,F=perDatos(p),C=F.filter(f=>!f.vacio);
+  const sum=k=>r2(C.reduce((s,f)=>s+f[k],0)),ing=sum("ing"),gas=sum("gas"),res=r2(ing-gas),pers=sum("pers"),n=C.length;
+  const gCat={},fIng={};for(const f of C){for(const [l,v] of f.gastos)gCat[l]=r2((gCat[l]||0)+v);for(const [l,v] of f.formas)fIng[l]=r2((fIng[l]||0)+v)}
+  const gl=Object.entries(gCat).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]),il=Object.entries(fIng).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);
+  /* comparación curso / verano por media mensual */
+  const otro=p[0]==="c"?`v${+p.slice(1)+1}`:`c${+p.slice(1)-1}`,FO=ks.includes(otro)?perDatos(otro).filter(f=>!f.vacio):[];
+  const med=(L,k)=>L.length?r2(L.reduce((s,f)=>s+f[k],0)/L.length):null;
+  const tile=(v,t,extra)=>`<div class="tile"><b${t==="Resultado"?` style="color:var(${res>=0?"--ok":"--bad"})"`:""}>${v}</b><span>${t}</span>${extra?`<br><span>${extra}</span>`:""}</div>`;
+  const total=perMeses(p).length,act=[...S.alumnos.values()].filter(a=>a&&!a.baja&&a.argos==="activo").length;
+  return vizCss()+`<div class="viz"><div class="bar"><h2>Resumen por periodos</h2><span class="legend"><button class="btn small" data-gb="resno">← Volver a Gastos</button></span></div>
+    <p class="note">El <b>curso</b> va de septiembre a junio y el <b>verano</b> (julio y agosto) se lleva aparte, porque tiene otra estructura: bonos y cursos propios y solo 2 o 3 profesoras. Datos del banco clasificado, desde que la app lleva las cuentas (${fmtFecha(String(docDesde()||"2026-10-01"))}).${F.some(f=>f.curso)?" El mes marcado con * está en curso.":""}</p>
+    <div class="petbtns" style="margin:0 0 12px">${ks.map(k=>`<button class="btn small${k===p?" primary":""}" data-gb="resper" data-k="${k}">${perNombre(k)}</button>`).join("")}</div>
+    ${n?`<div class="tiles">${tile(vizEur(ing),"Ingresos")}${tile(vizEur(gas),"Gastos")}${tile(`${res>=0?"+":""}${vizEur(res)}`,"Resultado",ing?`margen ${Math.round(res/ing*100)} %`:"")}
+      ${tile(vizEur(pers),"Personal (nóminas y SS)",ing?`${Math.round(pers/ing*100)} % de los ingresos`:"")}${tile(`${n} de ${total}`,"Meses con datos",`media: ${vizEur(res/n)} de resultado al mes`)}${p===perDe(hoy).k&&act?tile(String(act),"Alumnos activos en Argos",`${vizEur(ing/n/act)} al mes por alumno`):""}</div>`
+      :`<div class="aviso pend" style="display:block;margin-bottom:12px">Este periodo todavía no tiene meses con datos.</div>`}
+    <div class="card"><p class="ttl">Ingresos y gastos por mes</p><div class="leg"><span><i style="background:var(--s1)"></i>Ingresos</span><span><i style="background:var(--s2)"></i>Gastos</span></div>${vizBarrasMes(F)}</div>
+    <div class="card"><p class="ttl">Resultado acumulado del periodo</p><p class="sub">Lo que va quedando, mes a mes, después de pagar todos los gastos.</p>${vizAcum(F)}</div>
+    <div class="grid2"><div class="card"><p class="ttl">Gastos por categoría</p><p class="sub">Total del periodo · ${vizEur(gas)}</p>${vizBarrasH(gl,"var(--s2)",gas)}</div>
+      <div class="card"><p class="ttl">Ingresos por forma de cobro</p><p class="sub">Total del periodo · ${vizEur(ing)}</p>${vizBarrasH(il,"var(--s1)",ing)}</div></div>
+    <div class="card"><p class="ttl">Curso y verano: media al mes</p>${FO.length?`<table class="ft" style="min-width:0"><thead><tr><th></th><th style="text-align:right">${esc(perNombre(p))}</th><th style="text-align:right">${esc(perNombre(otro))}</th></tr></thead><tbody>
+        ${[["Ingresos","ing"],["Gastos","gas"],["Personal","pers"],["Resultado","res"]].map(([t,k])=>`<tr><td>${t}</td><td style="text-align:right">${vizEur(med(C,k))}</td><td style="text-align:right">${vizEur(med(FO,k))}</td></tr>`).join("")}</tbody></table>`
+      :`<p class="note">Cuando haya datos de ${esc(perNombre(otro))}, aquí se compararán los dos periodos por media mensual: ingresos, gastos, personal y resultado. Así se ve si el verano, con menos profesoras y otros cursos, compensa.</p>`}</div>
+    <details class="card"><summary><b>Ver los datos en tabla</b></summary><table class="ft" style="min-width:0;margin-top:8px"><thead><tr><th>Mes</th><th style="text-align:right">Ingresos</th><th style="text-align:right">Gastos</th><th style="text-align:right">Personal</th><th style="text-align:right">Resultado</th></tr></thead><tbody>
+      ${F.map(f=>`<tr><td>${perMesTxt(f.mes)}${f.curso?" (en curso)":""}</td>${f.vacio?`<td colspan="4" class="note">${f.antes?"Sin datos (antes de que la app llevara las cuentas)":f.futuro?"—":"Sin extracto"}</td>`:`<td style="text-align:right">${eur(f.ing)}</td><td style="text-align:right">${eur(f.gas)}</td><td style="text-align:right">${eur(f.pers)}</td><td style="text-align:right">${eur(f.res)}</td>`}</tr>`).join("")}
+      <tr><td><b>Total</b></td><td style="text-align:right"><b>${eur(ing)}</b></td><td style="text-align:right"><b>${eur(gas)}</b></td><td style="text-align:right"><b>${eur(pers)}</b></td><td style="text-align:right"><b>${eur(res)}</b></td></tr></tbody></table></details></div>`}

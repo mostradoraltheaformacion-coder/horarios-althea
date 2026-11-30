@@ -3451,7 +3451,13 @@ function descItems(){const out=[],add=x=>{x.k=hashTxt(x.src);out.push(x)},desde=
     if(d.tipo==="cierre"&&Math.abs(+d.descuadre||0)>0.009)add({src:`caja|${d.id}`,tipo:"Efectivo",fecha:d.dia,imp:+d.descuadre,det:`Cierre de caja: esperado ${eur(+d.esperado)}, contado ${eur(+d.contado)}${d.nota?" · «"+d.nota+"»":""} · ${d.quien||""}`});
     if(d.tipo==="apertura"&&Math.abs(+d.descuadre||0)>0.009)add({src:`ape|${d.id}`,tipo:"Efectivo",fecha:d.dia,imp:+d.descuadre,det:`Apertura de caja: debía haber ${eur(+d.arrastre)}${d.sinCerrar?` (la caja del ${fmtFecha(d.desdeDia)} no se cerró)`:""} y se contaron ${eur(+d.fondo)} · ${d.quien||""}`});
     if(d.tipo==="apunte"&&d.cc==="descuadre")add({src:`apu|${d.id}`,tipo:"Efectivo",fecha:d.dia,imp:(+d.signo<0?-1:1)*(+d.importe||0),det:`Apunte «Descuadre sin justificar»${d.nota?" · «"+d.nota+"»":""} · ${d.quien||""}`})}}
-  const G=descGuardados();for(const x of out)x.res=G[x.k]||null;
+  /* 30/11/2026: si un descuadre apuntado a mano en la app coincide (día e importe) con uno de la caja de Argos, se queda solo el de Argos
+     (el del 16/11 de −25 € salía dos veces). Si el de la app ya estaba resuelto, el de Argos hereda esa resolución. */
+  const G=descGuardados();
+  for(let i=out.length-1;i>=0;i--){const x=out[i];if(!/^man\|/.test(x.src))continue;
+    const y=out.find(o=>/^acj[dm]\|/.test(o.src)&&o.fecha===x.fecha&&Math.abs(o.imp-x.imp)<0.005);if(!y)continue;
+    if(G[x.k]&&!G[y.k])y.resDe=G[x.k];out.splice(i,1)}
+  for(const x of out)x.res=G[x.k]||x.resDe||null;
   return out.sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha))||Math.abs(b.imp)-Math.abs(a.imp))}
 const descPend=()=>{try{return descVer()&&GB.ok?descItems().filter(x=>!x.res).length:0}catch(_){return 0}};
 const descVer=()=>gbVer()||(typeof esPlus==="function"&&esPlus())||!!(S.pv&&S.pv.rol==="profe"&&typeof PROFE_PLUS!=="undefined"&&PROFE_PLUS.includes(S.pv.profe));

@@ -2587,6 +2587,10 @@ function ingresosProfes(mes){const o={};let alId="";const add=(p,k,v)=>{const x=
     const mats=(a.matriculas||[]).filter(m=>m&&m.cuota!=null&&+m.cuota>0),tM=mats.reduce((s,m)=>s+(+m.cuota),0),lM=mats.filter(m=>esLogo(m.curso)).reduce((s,m)=>s+(+m.cuota),0);
     for(const r of a.recibos||[]){if(!r||r.importe==null||r.estado==="anulado")continue;const ms=mesesDeRecibo(a,r);if(!ms.includes(mes))continue;
       const v=(+r.importe||0)/ms.length,k=r.estado==="pagado"?"cob":esperaBeca(a)?"beca":"pend",p1=profeDeRecibo(a,r);
+      /* 01/12/2026: un recibo HX con varias horas extra (de varias profesoras): cada línea a la profesora de su hora */
+      if(Array.isArray(r.lineas)&&r.lineas.length>1&&r.lineas.some(x=>x&&x.extra)){let resto=v;
+        for(const ln of r.lineas){const e=ln&&ln.extra&&(a.extras||[]).find(x=>x.id===ln.extra);if(!e||!e.profe)continue;const iv=(+ln.imp||0)/ms.length;add(e.profe,k,iv);resto-=iv}
+        if(Math.abs(resto)>0.005)add(p1||"",k,resto);continue}
       if(p1){add(p1,k,v);continue}
       const hayF=Object.keys(pF).length,hayR=Object.keys(pR).length;
       if(!hayF&&!hayR){add("",k,v);continue}
@@ -3603,7 +3607,8 @@ function pagaPorClase(a,p,mes){const rs=(a.recibos||[]).filter(r=>r&&r.estado!==
 function horasExtraProfe(p,mes){const hoy=todayISO(),ev=[],usados={},fechasSuelta={};
   for(const f of diasMes(mes)){if(f>hoy)break;const d=diaDe(f),fe=festivoDe(f),tr=fe||!DIAS.includes(d)?[]:(typeof tramosContrato==="function"?tramosContrato:tramosDe)(p,d);
     /* 11/11/2026 (titular): solo cuenta la sesión si en la asistencia está «Asistió» */
-    const ses=sesionesFecha(p,f).filter(s=>(s.o.t==="normal"||s.o.t==="extra")&&asistDe(s.a,f,s.o.hora||keyDeMin(s.o.ini),p)==="si");if(!ses.length)continue;
+    /* 01/12/2026 (titular): las horas extra INDIVIDUALES (e.ind «i») no cuentan como horas extra de la profesora; su recibo sí cuenta en su rentabilidad */
+    const ses=sesionesFecha(p,f).filter(s=>(s.o.t==="normal"||s.o.t==="extra")&&!(s.o.mv&&s.o.mv.origen==="hextra"&&s.o.mv.e&&s.o.mv.e.ind==="i")&&asistDe(s.a,f,s.o.hora||keyDeMin(s.o.ini),p)==="si");if(!ses.length)continue;
     const bl=[];for(const s of ses){const b=bl.find(b=>s.o.ini<b.fin&&s.o.fin>b.ini);if(b){b.ini=Math.min(b.ini,s.o.ini);b.fin=Math.max(b.fin,s.o.fin);b.s.push(s)}else bl.push({ini:s.o.ini,fin:s.o.fin,s:[s]})}
     for(const b of bl){const dentro=tr.reduce((x,[a,c])=>x+Math.max(0,Math.min(b.fin,c)-Math.max(b.ini,a)),0),fuera=(b.fin-b.ini)-dentro;if(fuera<=0)continue;
       const fueraDe=o=>(o.fin-o.ini)-tr.reduce((x,[a,c])=>x+Math.max(0,Math.min(o.fin,c)-Math.max(o.ini,a)),0);

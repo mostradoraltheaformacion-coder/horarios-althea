@@ -398,7 +398,7 @@ details.fh{display:block}details.fh summary{cursor:pointer}
 </main>
 <div id="layer"></div>
 <script>window.__fbListo=new Promise(r=>{window.__fbResolver=r});window.__preListo=new Promise(r=>{window.__preResolver=r})</script>
-<script type="module" src="fb.js?v=01dic-v221"></script>
+<script type="module" src="fb.js?v=01dic-v222"></script>
 <script>
 const DIAS=["Lunes","Martes","Miércoles","Jueves","Viernes"];
 const HORAS=["10-11","11-12","3-4","4-5","5-6","6-7","7-8","8-9","9-10"];
@@ -817,7 +817,15 @@ async function syncTodo(){
 /* Tarifa por nivel y tipo de clase (g = grupo, i = individual). Dirección la cambia en Recibos. */
 const TARIFA_EXTRA_DEF={"Primaria|g":7,"ESO|g":8,"Bachillerato|g":9,"Universidad|g":18,"Universidad|i":22};
 const tarifas=()=>{const c=(S.recCfg&&S.recCfg.tarifaExtra)||null;return c&&Object.keys(c).some(k=>k.includes("|"))?c:{...TARIFA_EXTRA_DEF}};
-const extraInd=e=>!!e&&indDe(e.profe,diaDe(e.fecha),e.hora,e.tipo);
+/* 01/12/2026 (titular): al apuntar una hora extra se elige si es de grupo (precio de su tramo) o individual; se guarda en e.ind
+   («g» o «i»). Las antiguas, sin e.ind, siguen como antes: según la hora del horario de la profesora. */
+const extraInd=e=>!!e&&(e.ind==="i"?true:e.ind==="g"?false:indDe(e.profe,diaDe(e.fecha),e.hora,e.tipo));
+const precioHX=(a,ind)=>{if(a&&a.sueltas&&+a.sueltas.precio>0)return +a.sueltas.precio;const v=tarifas()[nivelDe(a)+"|"+(ind?"i":"g")];return v==null||v===""||isNaN(+v)?null:+v};
+/* ventanita con botones (sin confirm/prompt): devuelve el valor elegido o null */
+function elegirModal(tit,txt,ops){return new Promise(ok=>{const ov=document.createElement("div");ov.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px";
+  ov.innerHTML=`<div style="background:var(--surface,#fff);color:var(--ink,#222);border-radius:16px;max-width:420px;width:100%;padding:18px;box-shadow:0 10px 30px rgba(0,0,0,.3)"><h3 style="margin:0 0 6px">${esc(tit)}</h3>${txt?`<p style="margin:0 0 12px;font-size:14.5px">${txt}</p>`:""}
+    <div style="display:flex;flex-direction:column;gap:8px">${ops.map((o,i)=>`<button class="btn${o.primary?" primary":""}" data-i="${i}" style="font-size:15px;padding:10px">${esc(o.t)}</button>`).join("")}<button class="btn" data-i="-1">Cancelar</button></div></div>`;
+  ov.addEventListener("click",e=>{const b=e.target.closest("button[data-i]");if(!b&&e.target!==ov)return;const i=b?+b.dataset.i:-1;ov.remove();ok(i>=0?ops[i].v:null)});document.body.appendChild(ov)})}
 const tarifaDe=(a,e)=>{if(a&&a.sueltas&&+a.sueltas.precio>0)return +a.sueltas.precio;const v=tarifas()[nivelDe(a)+"|"+(extraInd(e)?"i":"g")];return v==null||v===""||isNaN(+v)?null:+v};
 const extraIni=e=>e.ini?minDe(e.ini):(KEY_INI[e.hora]??960);
 const extraTxt=e=>`${fCorta(e.fecha)} · ${e.ini?e.ini+"–"+hm(extraIni(e)+(+e.dur||60)):(HSHORT[e.hora]||e.hora)} con ${e.profe}`;
@@ -850,7 +858,7 @@ function apIniciar(key,a){
   S.ap={key,modo:S.role==="profe"?"fijo":"extra",fecha:hoy,dia,profe:P,hora:"",ini:"",tipo:"60",nombre:"",nota:""};
 }
 function apLeer(){const o=S.ap;if(!o)return;const v=id=>{const el=$("#"+id);return el?el.value:undefined};
-  for(const [k,id] of [["nombre","ap-nom"],["fecha","ap-fecha"],["dia","ap-dia"],["hora","ap-hora"],["ini","ap-ini"],["tipo","ap-tipo"],["profe","ap-profe"],["nota","ap-nota"]]){const x=v(id);if(x!==undefined)o[k]=x}}
+  for(const [k,id] of [["nombre","ap-nom"],["fecha","ap-fecha"],["dia","ap-dia"],["hora","ap-hora"],["ini","ap-ini"],["tipo","ap-tipo"],["profe","ap-profe"],["nota","ap-nota"],["ind","ap-ind"]]){const x=v(id);if(x!==undefined)o[k]=x}}
 function vAP(key,a){
   const esP=S.role==="profe",o=S.ap&&S.ap.key===key?S.ap:null;
   const lbl=key==="nuevo"?"Añadir un alumno a mi horario":esP?"Añadir una clase o una hora extra":"Hora extra (un día)";
@@ -867,6 +875,8 @@ function vAP(key,a){
   if(!DIAS.includes(dia))h+=`<p class="note" style="color:var(--bad);margin:0">Elige un día de lunes a viernes.</p>`;
   else if(FLEX.has(P)){const ini=o.ini===""?null:+o.ini;h+=tramosDe(P,dia).length?`<label class="f">Empieza<select id="ap-ini"><option value="">Elige…</option>${opcionesHora(P,dia,ini)}</select></label><label class="f">Sesión<select id="ap-tipo">${opcionesTipo(o.tipo||"60")}</select></label>`:`<p class="note" style="color:var(--bad);margin:0">${esc(P)} no trabaja ese día.</p>`}
   else{const hs=modo==="extra"?horasDe(P,dia):horasFijas(P,dia);h+=hs.length?`<label class="f">Hora<select id="ap-hora"><option value="">Elige…</option>${hs.map(x=>`<option value="${x}" ${x===o.hora?"selected":""}>${HLABEL[x]} · ${esIndividual(P,dia,x)?"individual":"grupo"}</option>`).join("")}</select></label>`:`<p class="note" style="color:var(--bad);margin:0">${esc(P)} no trabaja ese día.</p>`}
+  if(modo==="extra"&&!(a&&a.sueltas)){const pg=a?precioHX(a,false):null,pi=a?precioHX(a,true):null,pr=v=>v==null?"":` · ${eur(v)}`;
+    h+=`<label class="f" style="flex:1 1 240px">Tipo de hora<select id="ap-ind"><option value="">Según la hora del horario</option><option value="g" ${o.ind==="g"?"selected":""}>De grupo (precio de su tramo)${pr(pg)}</option><option value="i" ${o.ind==="i"?"selected":""}>Individual${pr(pi)}</option></select></label>`}
   h+=`</div><label class="f">Nota (opcional)<input type="text" id="ap-nota" maxlength="300" value="${esc(o.nota||"")}" placeholder="${modo==="extra"?"Por ejemplo: repaso para el examen del viernes":"Por ejemplo: empieza la semana que viene"}"></label>${a?chkExc("ap-exc",a):""}`;
   h+=`<p class="note" style="margin:4px 0">${modo==="extra"?"Es una clase más ese día, sin quitarle ninguna. "+(esP?"Se avisa a dirección para cobrarla aparte.":"Sale en Recibos para cobrarla aparte con la tarifa de su nivel."):key==="nuevo"?"Se añade a tu horario fijo. Si el alumno no es tuyo todavía, dirección lo verá en cuanto abra la app y lo pasará a su ficha.":"Se añade a su horario fijo. Dirección revisará el recibo."}</p>`;
   h+=`<div class="row" style="gap:8px"><button class="btn primary small" data-act="apok" data-k="${esc(key)}">${modo==="extra"?"Apuntar la hora extra":"Añadir la clase"}</button><button class="btn small" data-act="apno">Cancelar</button></div></div>`;
@@ -904,7 +914,8 @@ async function apGuardar(key,btn){
   const nota=String(o.nota||"").trim().slice(0,300),hoy=todayISO();if(btn)btn.disabled=true;
   try{
     if(modo==="extra"){
-      const e={id:nuevoId("x"),fecha:o.fecha,hora:c.hora,profe:P,...(c.ini?{ini:c.ini,dur:c.dur,tipo:c.tipo}:{}),...(c.excPrim?{excPrim:true}:{}),nota,creada:nowISO(),por:esP?P:quienSoy()};
+      const ind=o.ind==="i"||o.ind==="g"?o.ind:(indDe(P,dia,c.hora,c.tipo)?"i":"g");
+      const e={id:nuevoId("x"),fecha:o.fecha,hora:c.hora,profe:P,ind,...(c.ini?{ini:c.ini,dur:c.dur,tipo:c.tipo}:{}),...(c.excPrim?{excPrim:true}:{}),nota,creada:nowISO(),por:esP?P:quienSoy()};
       if(esP){const lim=sumaDias(hoy,-90),tras={};for(const [k,v] of Object.entries((S.miBuzon&&S.miBuzon.tras)||{}))if(v&&String(v.creada)>=lim)tras[k]=v;
         tras[e.id]={...e,tid:e.id,tipo:"hextra",tok:a?a.token||"":"",nombre};await guardarBuzonProfe({tras});rebuildOv();CONFC.l=null;SESC.al=null}
       else{const extras=[...(a?a.extras||[]:[]),e];if(!a){toast("Ese alumno no está en la app");if(btn)btn.disabled=false;return}if(!await save(id,{extras})){if(btn)btn.disabled=false;return}a.extras=extras}
@@ -1244,7 +1255,7 @@ function idPorNombre(n){n=n.replace(/\s+/g," ").trim().toUpperCase();for(const [
 
 
 /* ---------- vistas ---------- */
-const APP_VER="01dic-v221";
+const APP_VER="01dic-v222";
 /* Desplegables (<details>): la app vuelve a dibujar la pantalla cada vez que llegan datos, y se cerraban solos. Se recuerda lo que
    la usuaria abre o cierra (por el texto del título, sin números) y se respeta al volver a dibujar (08/11/2026). */
 const DET={};const detKey=d=>{const sm=d.querySelector("summary");return sm?sm.textContent.replace(/[\d.,€]+/g,"").replace(/\s+/g," ").trim().slice(0,60):""};
@@ -2484,8 +2495,12 @@ async function masUnaHora(id,h,fin){const a=S.alumnos.get(id);if(!a)return;const
     const n=ocupProfe(p)(f,k)||0,cap=capDe(p,dia,k);if(n>=cap&&!confirm(`La hora de ${HLABEL[k]} ya tiene ${n} alumno${n===1?"":"s"} (${cap===1?"individual":"máximo "+cap}). ¿Apuntarla igualmente?`))return;
     e={fecha:f,hora:k,profe:p}}
   if(extrasDe(a).some(x=>x.fecha===f&&x.hora===e.hora&&x.profe===p&&!x.anulada)){toast("Ya tiene apuntada esa hora extra");return}
-  if(!confirm(`¿Apuntar a ${titulo(a.nombre)} una hora extra hoy, ${extraTxt(e)}? Se le hará el recibo.`))return;
-  e={id:nuevoId("x"),...e,nota:"Se queda una hora más",creada:nowISO(),por:S.role==="profe"?p:quienSoy()};
+  /* 01/12/2026: se pregunta si es de grupo o individual (precio distinto); las individuales no cuentan como horas extra de la profesora */
+  let ind="g";if(a.sueltas){if(!confirm(`¿Apuntar a ${titulo(a.nombre)} una hora extra hoy, ${extraTxt(e)}? Se le hará el recibo.`))return}
+  else{const pg=precioHX(a,false),pi=precioHX(a,true),def=indDe(p,dia,e.hora,e.tipo);
+    ind=await elegirModal(`Hora extra de ${titulo(a.nombre)}`,`Hoy, ${esc(extraTxt(e))}. Se le hará el recibo (o se sumará al que tenga pendiente).`,
+      [{t:`De grupo (precio de su tramo)${pg!=null?" · "+eur(pg):""}`,v:"g",primary:!def},{t:`Individual${pi!=null?" · "+eur(pi):""}`,v:"i",primary:def}]);if(!ind)return}
+  e={id:nuevoId("x"),...e,ind,nota:"Se queda una hora más",creada:nowISO(),por:S.role==="profe"?p:quienSoy()};
   try{if(S.role==="profe"){const lim=sumaDias(f,-90),tras={};for(const [k,v] of Object.entries((S.miBuzon&&S.miBuzon.tras)||{}))if(v&&String(v.creada)>=lim)tras[k]=v;
       tras[e.id]={...e,tid:e.id,tipo:"hextra",tok:a.token||"",nombre:a.nombre};await guardarBuzonProfe({tras});rebuildOv();CONFC.l=null;SESC.al=null}
     else{const extras=[...(a.extras||[]),e];if(!await save(id,{extras}))return;a.extras=extras;setTimeout(()=>{try{recibosHX()}catch(_){}},500)}
@@ -5419,7 +5434,7 @@ function onLink(){
   if(S.esDir)arrancarDireccion(db);else arrancarCuenta(db,user);
 })();
 </script>
-<script src="gestion.js?v=01dic-v221"></script>
+<script src="gestion.js?v=01dic-v222"></script>
 
 
 </body></html>

@@ -398,7 +398,7 @@ details.fh{display:block}details.fh summary{cursor:pointer}
 </main>
 <div id="layer"></div>
 <script>window.__fbListo=new Promise(r=>{window.__fbResolver=r});window.__preListo=new Promise(r=>{window.__preResolver=r})</script>
-<script type="module" src="fb.js?v=01dic-v223"></script>
+<script type="module" src="fb.js?v=02dic-v224"></script>
 <script>
 const DIAS=["Lunes","Martes","Miércoles","Jueves","Viernes"];
 const HORAS=["10-11","11-12","3-4","4-5","5-6","6-7","7-8","8-9","9-10"];
@@ -1257,13 +1257,15 @@ function idPorNombre(n){n=n.replace(/\s+/g," ").trim().toUpperCase();for(const [
 
 
 /* ---------- vistas ---------- */
-const APP_VER="01dic-v223";
+const APP_VER="02dic-v224";
 /* Desplegables (<details>): la app vuelve a dibujar la pantalla cada vez que llegan datos, y se cerraban solos. Se recuerda lo que
    la usuaria abre o cierra (por el texto del título, sin números) y se respeta al volver a dibujar (08/11/2026). */
 const DET={};const detKey=d=>{const sm=d.querySelector("summary");return sm?sm.textContent.replace(/[\d.,€]+/g,"").replace(/\s+/g," ").trim().slice(0,60):""};
 document.addEventListener("toggle",e=>{const d=e.target;if(!d||d.tagName!=="DETAILS"||DET.__aplicando)return;const k=detKey(d);if(k)DET[k]=d.open},true);
 function aplicarDet(){DET.__aplicando=true;try{for(const d of document.querySelectorAll("#app details")){const k=detKey(d);if(k&&Object.prototype.hasOwnProperty.call(DET,k)&&d.open!==DET[k])d.open=DET[k]}}finally{setTimeout(()=>{DET.__aplicando=false},0)}}
-function render(){document.body.classList.toggle("wm",S.screen!=="app"||S.role==="alumno"||necesitaPriv()||!!S.verPriv);render0();if(S.screen==="app"&&S.ready&&S.role==="profe"&&!S.pv&&typeof vFichBar==="function"){const app=$("#app");if(app&&!document.getElementById("fich-bar"))app.insertAdjacentHTML("afterbegin",`<div id="fich-bar">${vFichBar()}</div>`)}if(S.screen==="app"&&S.ready&&S.role==="profe"&&!S.pv&&S.view==="semana"){try{const app=$("#app"),h=vSinFirmarProfe();if(app&&h&&!document.getElementById("sf-bar"))app.insertAdjacentHTML("afterbegin",`<div id="sf-bar">${h}</div>`)}catch(_){}}if(S.screen==="app"&&S.ready&&!S.verPriv&&!necesitaPriv()){const app=$("#app");if(app)app.insertAdjacentHTML("beforeend",`<p class="note privfoot"><button class="linkbtn" data-act="verpriv">Aviso de privacidad</button> · <span title="Versión de la app que está funcionando">versión ${APP_VER}</span></p>`)};aplicarDet()}
+/* 02/12/2026: si una pantalla falla al dibujarse, se enseña el error en vez de quedarse sin cambiar (para poder arreglarlo con una captura) */
+function render(){document.body.classList.toggle("wm",S.screen!=="app"||S.role==="alumno"||necesitaPriv()||!!S.verPriv);try{render0()}catch(err){console.error(err);const app=$("#app");
+  if(app)app.innerHTML=`<div class="aviso pend" style="display:block;margin:12px 0"><b>No se ha podido abrir esta pantalla (${esc(S.view||"")}).</b> Haz una captura y mándasela a quien mantiene la app.<br><code style="font-size:12px;white-space:pre-wrap">${esc(String(err&&err.message||err))}\n${esc(String(err&&err.stack||"").split("\n").slice(1,4).join("\n"))}</code></div>`}if(S.screen==="app"&&S.ready&&S.role==="profe"&&!S.pv&&typeof vFichBar==="function"){const app=$("#app");if(app&&!document.getElementById("fich-bar"))app.insertAdjacentHTML("afterbegin",`<div id="fich-bar">${vFichBar()}</div>`)}if(S.screen==="app"&&S.ready&&S.role==="profe"&&!S.pv&&S.view==="semana"){try{const app=$("#app"),h=vSinFirmarProfe();if(app&&h&&!document.getElementById("sf-bar"))app.insertAdjacentHTML("afterbegin",`<div id="sf-bar">${h}</div>`)}catch(_){}}if(S.screen==="app"&&S.ready&&!S.verPriv&&!necesitaPriv()){const app=$("#app");if(app)app.insertAdjacentHTML("beforeend",`<p class="note privfoot"><button class="linkbtn" data-act="verpriv">Aviso de privacidad</button> · <span title="Versión de la app que está funcionando">versión ${APP_VER}</span></p>`)};aplicarDet()}
 /* 28/11/2026 (titular): el menú de dirección tenía más de 20 pestañas sueltas. Se agrupan en secciones; debajo salen solo las de la
    sección de la pestaña abierta. Al volver a una sección se abre la última pestaña que se usó en ella. Solo si hay más de 10 pestañas
    visibles (dirección); profesoras y mostrador lo ven como siempre. El número de la sección suma los de sus pestañas («Pendientes · 13»). */
@@ -2291,6 +2293,7 @@ const estBadge=e=>e==="caducada"?`<span class="badge b-off">Sin respuesta</span>
 function vCambios(){
   const hoy=todayISO();
   if(S.role==="profe"){
+const safeH=(f,n)=>{try{return f()}catch(err){console.error(err);return `<div class="panel"><p class="note" style="color:var(--bad)">No se ha podido mostrar «${esc(n)}»: ${esc(String(err&&err.message||err))}</p></div>`}};
     const sp=solicitudesProfe(), n=ocupProfe(S.myProfe);
     const pend=sp.filter(x=>!x.r&&x.s.de.fecha>hoy).sort((x,y)=>x.s.de.fecha.localeCompare(y.s.de.fecha));
     const pendHtml=pend.length?pend.map(({a,s})=>{let k=n(s.a.fecha,s.a.hora)??0,cp=capDe(S.myProfe,diaDe(s.a.fecha),s.a.hora),lleno=k>=cp;
@@ -2318,7 +2321,7 @@ function vCambios(){
       return `<tr><td>${al?esc(titulo(al.a.nombre)):"—"}</td><td><span class="ruta">${ruta(r)}</span>${r.origen==="profe"?` <span class="note">(${r.pid?"hueco pedido por el alumno":"día sin clase"})</span>`:""}</td><td>${estBadge(r.estado)}</td><td>${fmtFecha(r.fecha)}</td><td>${r.estado==="aceptada"&&maxF(r)>=hoy?`<span class="confirm"><button class="btn small" data-act="anularres" data-rid="${esc(r.rid)}">Anular</button></span>`:""}</td></tr>`}).join("")}</tbody></table></div>`:`<p class="note">Todavía no has contestado ningún cambio.</p>`;
     return `<div class="bar"><h2>Cambios de clase</h2><span class="legend">${pend.length} pendiente${pend.length===1?"":"s"}</span></div>
     <div class="acc" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))">
-      ${vTraspasosProfe()}${vAnadidosProfe()}
+      ${safeH(vTraspasosProfe,"Clases que te pasan o has movido")}${safeH(vAnadidosProfe,"Clases y horas extra añadidas")}
       <div class="panel"><h3>Te piden que les busques un hueco</h3><p class="note" style="margin-top:0">Alumnos que no han encontrado ninguna hora libre contigo. Puedes pasarles la clase a otro día, aunque esa hora esté completa, o contestarles.</p>${petHtml}</div>
       <div class="panel"><h3>Solicitudes de tus alumnos</h3><p class="note" style="margin-top:0">El cambio es solo para ese día. Si lo aceptas, al alumno le aparece en su calendario al momento.</p>${pendHtml}</div>
       <div class="panel"><h3>Clases en días sin clase</h3><p class="note" style="margin-top:0">Próximos dos meses. Estas clases se pierden; solo tú puedes pasarlas a otro día.</p>${festHtml}</div>
@@ -5436,7 +5439,7 @@ function onLink(){
   if(S.esDir)arrancarDireccion(db);else arrancarCuenta(db,user);
 })();
 </script>
-<script src="gestion.js?v=01dic-v223"></script>
+<script src="gestion.js?v=02dic-v224"></script>
 
 
 </body></html>

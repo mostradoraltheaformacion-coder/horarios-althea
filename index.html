@@ -398,7 +398,7 @@ details.fh{display:block}details.fh summary{cursor:pointer}
 </main>
 <div id="layer"></div>
 <script>window.__fbListo=new Promise(r=>{window.__fbResolver=r});window.__preListo=new Promise(r=>{window.__preResolver=r})</script>
-<script type="module" src="fb.js?v=02dic-v224"></script>
+<script type="module" src="fb.js?v=02dic-v225"></script>
 <script>
 const DIAS=["Lunes","Martes","Miércoles","Jueves","Viernes"];
 const HORAS=["10-11","11-12","3-4","4-5","5-6","6-7","7-8","8-9","9-10"];
@@ -716,7 +716,7 @@ const dis=()=>S.ro?"disabled":"";
 /* ---------- fechas ---------- */
 const isoDe=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 const sumaDias=(s,n)=>{const d=new Date(s+"T12:00:00");d.setDate(d.getDate()+n);return isoDe(d)};
-const fCorta=iso=>{const d=new Date(iso+"T12:00:00");return diaDe(iso).slice(0,3).toLowerCase()+" "+d.getDate()+" "+MESES[d.getMonth()].slice(0,3)};
+const fCorta=iso=>{if(!iso||!/^\d{4}-\d\d-\d\d/.test(String(iso)))return "—";const d=new Date(iso+"T12:00:00");return diaDe(iso).slice(0,3).toLowerCase()+" "+d.getDate()+" "+MESES[d.getMonth()].slice(0,3)};
 const festivos=()=>S.pub&&Array.isArray(S.pub.festivos)?S.pub.festivos:FESTIVOS_DEF;
 const festivoDe=f=>festivos().find(x=>f>=x.desde&&f<=(x.hasta||x.desde))||null;
 const maxF=c=>c.de.fecha>c.a.fecha?c.de.fecha:c.a.fecha;
@@ -1257,7 +1257,7 @@ function idPorNombre(n){n=n.replace(/\s+/g," ").trim().toUpperCase();for(const [
 
 
 /* ---------- vistas ---------- */
-const APP_VER="02dic-v224";
+const APP_VER="02dic-v225";
 /* Desplegables (<details>): la app vuelve a dibujar la pantalla cada vez que llegan datos, y se cerraban solos. Se recuerda lo que
    la usuaria abre o cierra (por el texto del título, sin números) y se respeta al volver a dibujar (08/11/2026). */
 const DET={};const detKey=d=>{const sm=d.querySelector("summary");return sm?sm.textContent.replace(/[\d.,€]+/g,"").replace(/\s+/g," ").trim().slice(0,60):""};
@@ -1490,7 +1490,9 @@ function clasesDia(a,f,acept){
   for(const o of out)o.falta=o.t==="perdida"?null:a.faltas.find(z=>z.fecha===f&&(!z.hora||z.hora===o.hora))||null;
   return out.sort((x,y)=>x.ini-y.ini);
 }
-const ruta=s=>`<b>${fCorta(s.de.fecha)} · ${hTxtCorto(s.de)}</b> → <b>${fCorta(s.a.fecha)} · ${hTxtCorto(s.a)}</b>`;
+/* 02/12/2026: Laura tenía en su historial un cambio «para siempre» (con día de la semana, sin fecha) y la pestaña Cambios no abría */
+const rutaP=x=>{if(!x)return "—";const h=(()=>{try{return hTxtCorto(x)}catch(_){return ""}})();return x.fecha?`${fCorta(x.fecha)} · ${h}`:x.dia?`los ${String(x.dia).toLowerCase()} · ${h}`:h||"—"};
+const ruta=s=>`<b>${rutaP(s&&s.de)}</b> → <b>${rutaP(s&&s.a)}</b>`;
 function vAlumno(){
   const m=miAlumno();
   if(!m)return `<div class="wait"><h2>Todavía no hay datos</h2><p>Ya tienes acceso, pero aún no hay clases tuyas registradas. Si crees que es un error, díselo al centro.</p></div>`;
@@ -5439,7 +5441,7 @@ function onLink(){
   if(S.esDir)arrancarDireccion(db);else arrancarCuenta(db,user);
 })();
 </script>
-<script src="gestion.js?v=02dic-v224"></script>
+<script src="gestion.js?v=02dic-v225"></script>
 
 
 </body></html>

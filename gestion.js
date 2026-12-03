@@ -958,7 +958,13 @@ function vGastos(){
    Desde 2027 la Caja de la app sustituirá este Excel.
    ============================================================================================ */
 const ACJ={res:null};
-function argosCajaDias(){const o={};for(const d of GB.docs)for(const [k,v] of Object.entries(d.argosCaja||{}))if(v&&Array.isArray(v.f))o[k]=v;return o}
+/* 03/12/2026 (titular): en la caja de Argos a veces se apunta a mano un cobro con tarjeta (sin recibo: «samara Galvan Sosa · 180 €»).
+   El Excel no lo trae; el PDF «Caja detalle» sí (argosCajaM). Esas líneas manuales de tarjeta, Bizum o transferencia (no las de contado
+   ni los DESCUADRE) se suman a los cobros de ese día, para el cuadre de tarjeta. Solo en días que ya tienen el Excel subido. */
+function argosCajaDias(){const o={},M={};for(const d of GB.docs){for(const [k,v] of Object.entries(d.argosCaja||{}))if(v&&Array.isArray(v.f))o[k]=v;for(const [k,v] of Object.entries(d.argosCajaM||{}))if(v&&Array.isArray(v.m))M[k]=v.m}
+  for(const [k,m] of Object.entries(M)){if(!o[k])continue;const extra=m.filter(x=>x&&!/contado|efectivo/i.test(x.fp||"")&&!/DESCUADRE/.test(x.cz||"")).map(x=>({h:"",o:"Apunte manual",num:"",tit:x.c||"",c:x.c||"Apunte manual",fp:x.fp,imp:+x.imp||0,man:true}));
+    if(extra.length)o[k]={...o[k],f:[...o[k].f,...extra]}}
+  return o}
 const esTarj=fp=>/tarj|tpv|dat[aá]fono/i.test(fp||"");
 function acjFecha(v){if(typeof v==="number"&&window.XLSX){const d=window.XLSX.SSF.parse_date_code(v);if(d)return {f:`${d.y}-${String(d.m).padStart(2,"0")}-${String(d.d).padStart(2,"0")}`,h:`${String(d.H||0).padStart(2,"0")}:${String(d.M||0).padStart(2,"0")}`}}
   const m=String(v||"").match(/(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2}))?/);if(!m)return null;return {f:`${m[3]}-${m[2].padStart(2,"0")}-${m[1].padStart(2,"0")}`,h:m[4]?`${m[4].padStart(2,"0")}:${m[5]}`:""}}
@@ -1308,13 +1314,28 @@ function enlaceCobroBase(m){
     const mismoImp=rs.filter(r=>Math.abs(+r.importe-m.importe)<0.005&&String(r.emitido||"")<=m.fv).sort((x,y)=>String(y.emitido).localeCompare(String(x.emitido)));
     const pt=(rec.length?5:0)+coinc.length*2+enObs*2+(coinc.length&&mismoImp.length?2:0);
     if(pt>=4)res.push({id,a,pt,rec:rec.length?rec:mismoImp.slice(0,1),pagado:!!rec.length})}
+  /* 03/12/2026 (titular): un Bizum de la madre o el padre que paga a VARIOS HERMANOS («Susana Busati Iglesias» → Adrián y … Zafra Busati,
+     octubre y noviembre, 253 €). Si nadie suma por sí solo, se prueba con los alumnos que comparten un apellido con quien paga: sus recibos
+     pagados con esa forma cerca de esa fecha (o, si no, los pendientes) que juntos dan el importe. */
+  /* aquí valen también los apellidos de la titular (PAL_NO los quita arriba): la familia de los Zafra Busati paga desde una Busati */
+  const VAC=new Set(["ABONO","BIZUM","TRANSFERENCIA","MES","MESES","CLASE","CLASES","PAGO","RECIBO","RECIBOS","ENERO","FEBRERO","MARZO","ABRIL","MAYO","JUNIO","JULIO","AGOSTO","SEPTIEMBRE","OCTUBRE","NOVIEMBRE","DICIEMBRE","ALTHEA","ACADEMIA","FORMACION"]);
+  const palsF=[...new Set(NORM((m.obs||"")+" "+(m.ordenante||"")+" "+deC).split(/[^A-Z]+/).filter(w=>w.length>=4&&!VAC.has(w)))];
+  if(!res.length&&palsF.length){const grupos=new Map();
+    for(const [id,a] of S.alumnos){if(!a||a.baja)continue;const np=NORM(a.nombre).split(/[^A-Z]+/).filter(Boolean);for(const w of palsF.filter(w=>np.includes(w))){if(!grupos.has(w))grupos.set(w,[]);grupos.get(w).push([id,a])}}
+    for(const [w,L] of grupos){if(L.length<2||L.length>4)continue;
+      const pag=L.flatMap(([id,a])=>(a.recibos||[]).filter(r=>r&&r.importe!=null&&r.estado==="pagado"&&r.pagado&&forma.test(r.forma||"")&&(difDias(r.pagado,m.fv)<=3||difDias(r.pagado,m.fo)<=3)).map(r=>({id,a,r})));
+      const pen=L.flatMap(([id,a])=>(a.recibos||[]).filter(r=>r&&r.importe!=null&&r.estado==="pendiente"&&String(r.emitido||"")<=m.fv&&String(r.emitido||"")>=sumaDias(m.fv,-95)).map(r=>({id,a,r})));
+      for(const [lista,pagado] of [[pag,true],[pen,false]]){if(lista.length<2||lista.length>8)continue;
+        if(Math.abs(lista.reduce((x,y)=>x+(+y.r.importe||0),0)-m.importe)<0.005&&new Set(lista.map(y=>y.id)).size>1){const ids=[...new Set(lista.map(y=>y.id))];
+          res.push({id:ids[0],a:S.alumnos.get(ids[0]),pt:6,rec:lista.map(y=>y.r),pagado,fam:ids.slice(1).map(i=>({id:i,a:S.alumnos.get(i)}))});break}}
+      if(res.length)break}}
   res.sort((x,y)=>y.pt-x.pt);return res.length>1&&res[0].pt===res[1].pt?res.filter(r=>r.pt===res[0].pt).slice(0,4):res.slice(0,1);
 }
 function vEnlaceCobro(m){if(!["bizum","transf"].includes(m.cat)||m.importe<=0)return "";const e=enlaceCobro(m);
   const k=`${esc(m.mes)}|${esc(m.id)}`,abierto=GB.enl===m.mes+"|"+m.id;
   const elegir=abierto?vElegirRecibo(m):` <button class="btn small" data-gb="enl" data-k="${k}" title="Elige el alumno y el recibo que paga este ${m.cat==="bizum"?"Bizum":"ingreso"} (por ejemplo, si viene a nombre del padre o la madre)">${e.length&&e[0].man?"Cambiar":"Elegir recibo"}</button>`;
   if(!e.length)return `<br><span class="note" style="color:var(--warn)">→ sin alumno identificado${m.ordenante?"":" (sube el PDF del banco para ver quién paga, o elígelo)"}</span>${elegir}`;
-  const txt=x=>`${x.junto?`junto con ${x.junto.map(j=>`el Bizum de ${eur(j.importe)}${j.fv!==m.fv?" del "+fmtFecha(j.fv):""}`).join(" y ")} = <b>${eur(x.tot)}</b>: `:""}${x.id?`<a href="#" data-act="ir" data-id="${esc(x.id)}">${esc(titulo(x.a.nombre))}</a>`:`<b>${esc(titulo(x.a.nombre))}</b>`}${x.sinAl?(x.sinAl==="prueba"?" · <b>clase de prueba</b>, no se apuntó (sin recibo; hazle factura en Argos)":" · ingreso sin alumno"):x.pre?` (primer recibo de la preinscripción${x.pre.bizum?", la familia dijo que pagó por Bizum":""})`:x.rec.length?` (${x.rec.map(r=>esc(r.numero||r.concepto||"")).join(" + ")} · ${x.pagado?"pagado en Argos":"pendiente en Argos"})`:""}`;
+  const txt=x=>`${x.junto?`junto con ${x.junto.map(j=>`el Bizum de ${eur(j.importe)}${j.fv!==m.fv?" del "+fmtFecha(j.fv):""}`).join(" y ")} = <b>${eur(x.tot)}</b>: `:""}${x.id?`<a href="#" data-act="ir" data-id="${esc(x.id)}">${esc(titulo(x.a.nombre))}</a>`:`<b>${esc(titulo(x.a.nombre))}</b>`}${x.fam&&x.fam.length?x.fam.map(f=>` y <a href="#" data-act="ir" data-id="${esc(f.id)}">${esc(titulo(f.a.nombre))}</a>`).join("")+" (hermanos)":""}${x.sinAl?(x.sinAl==="prueba"?" · <b>clase de prueba</b>, no se apuntó (sin recibo; hazle factura en Argos)":" · ingreso sin alumno"):x.pre?` (primer recibo de la preinscripción${x.pre.bizum?", la familia dijo que pagó por Bizum":""})`:x.rec.length?` (${x.rec.map(r=>esc(r.numero||r.concepto||"")).join(" + ")} · ${x.pagado?"pagado en Argos":"pendiente en Argos"})`:""}`;
   return `<br><span class="note">→ ${e.length===1?txt(e[0]):`<span style="color:var(--warn)">puede ser</span> ${e.map(txt).join(" o ")}`}${e[0].man?` · elegido a mano <button class="btn small" data-gb="enlno" data-k="${k}" title="Quitar el recibo elegido" aria-label="Quitar">×</button>`:""}</span>${e.length===1&&!abierto&&!e[0].man?"":elegir}`;
 }
 /* Buscador para elegir el recibo: alumnos por nombre; de cada uno, sus recibos más cercanos al importe y la fecha del movimiento. */

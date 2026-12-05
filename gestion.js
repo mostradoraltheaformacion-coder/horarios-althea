@@ -2037,7 +2037,7 @@ function generarRecibos(mes){
     if(!lin.length){if(a.clases.length&&!salt)avisos.push({id,a,txt:"Tiene clases pero no tiene tarifa: no saldría recibo"});continue}
     const falta=lin.some(l=>l.importe==null),tot=r2(lin.reduce((s,l)=>s+(+l.importe||0),0));
     const arg=(a.recibos||[]).filter(r=>r&&String(r.emitido||"").startsWith(mes)),ta=arg.length?r2(arg.reduce((s,r)=>s+(+r.importe||0),0)):null;
-    out.push({id,a,lin,tot,falta,hd:HD,hx:hx.map(r=>r.numero),guardada:M.guardada,argos:ta,argosN:arg.map(r=>r.numero).filter(Boolean),argosD:arg.map(r=>`${r.numero||"?"} ${String(r.concepto||r.curso||"").slice(0,70)} ${eur(+r.importe||0)}`.replace(/\s+/g," ").trim()).join(" | ")})}
+    out.push({id,a,lin,tot,falta,hd:HD,hx:hx.map(r=>r.numero),guardada:M.guardada,argos:ta,argosN:arg.map(r=>r.numero).filter(Boolean),argosP:(()=>{if(M.l.length!==1||arg.length!==1||ta==null||ta>tot-0.005||hx.length)return null;/* solo si Argos cobra menos: si cobra más, suele ser un segundo curso que el listado de Argos no enseña */const c=String(arg[0].concepto||arg[0].curso||"");return nzC(c.split("·").pop().trim())===nzC(M.l[0].curso)?ta:null})(),argosD:arg.map(r=>`${r.numero||"?"} ${String(r.concepto||r.curso||"").slice(0,70)} ${eur(+r.importe||0)}`.replace(/\s+/g," ").trim()).join(" | ")})}
   out.forEach((x,i)=>x.num=`ENSAYO-${mes.replace("-","")}-${String(i+1).padStart(4,"0")}`);
   return {mes,l:out,avisos,tot:r2(out.reduce((s,x)=>s+x.tot,0)),totArg:r2(out.reduce((s,x)=>s+(x.argos||0),0)),conArg:out.filter(x=>x.argos!=null).length};
 }
@@ -2059,7 +2059,7 @@ function vGenerar(){
     <span class="note" style="min-width:150px;font-variant-numeric:tabular-nums">${x.num}</span>
     <span class="grow" style="white-space:normal;flex-basis:240px"><a href="#" data-act="ir" data-id="${esc(x.id)}" style="color:inherit"><b>${esc(titulo(x.a.nombre))}</b></a>${x.guardada?"":` <span class="badge b-off" title="Tarifa propuesta según Argos, aún sin guardar">propuesta</span>`}${x.hd?`<br><span class="note" style="color:var(--warn)">Horario de ${x.hd.hor} h/semana y tarifa de ${fmtNum(x.hd.tar)} h.</span>${x.hd.sug?` <button class="btn small primary" data-tf="hcambia" data-id="${esc(x.id)}" data-c="${esc(x.hd.sug.nombre)}">Cambiar a ${esc(x.hd.sug.nombre)} (${eur(x.hd.sug.precio)})</button>`:` <a href="#" class="note" data-act="ir" data-id="${esc(x.id)}">Revisar en su ficha</a>`}`:""}
       ${x.lin.map(l=>`<br><span class="note">${esc(l.concepto)} · ${l.importe==null?`<span style="color:var(--bad)">sin precio</span>`:eur(l.importe)}${l.nota?` · ${esc(l.nota)}`:""}</span>`).join("")}</span>
-    <span style="text-align:right;min-width:140px"><b>${x.falta?"—":eur(x.tot)}</b><br>${dif(x)}${x.argos!=null&&Math.abs(x.argos-x.tot)>0.005&&x.argosD?`<br><span class="note" style="white-space:normal;display:inline-block;max-width:260px">${esc(x.argosD)}</span>`:""}</span></div>`).join("")||`<div class="empty">Todo cuadra.</div>`}</div>`;
+    <span style="text-align:right;min-width:140px"><b>${x.falta?"—":eur(x.tot)}</b><br>${dif(x)}${x.argosP!=null&&gtVer()?`<br><button class="btn small" data-tf="genargp" data-id="${esc(x.id)}" data-v="${x.argosP}" title="Guarda ${eur(x.argosP)} como precio especial en la tarifa del alumno (motivo: precio de Argos). Solo si ese es su precio de siempre, no si este mes lleva algo más.">Poner precio de Argos (${eur(x.argosP)})</button>`:""}${x.argos!=null&&Math.abs(x.argos-x.tot)>0.005&&x.argosD?`<br><span class="note" style="white-space:normal;display:inline-block;max-width:260px">${esc(x.argosD)}</span>`:""}</span></div>`).join("")||`<div class="empty">Todo cuadra.</div>`}</div>`;
 }
 async function generarExcel(){
   try{await cargarJs(XLSXJS)}catch(_){toast("No se ha podido cargar el generador de Excel.");return}
@@ -2071,6 +2071,10 @@ async function generarExcel(){
 }
 document.addEventListener("change",e=>{const t=e.target;if(!t)return;if(t.id==="gt-facsem"&&t.value){GT.facSem=lunesSem(t.value);render();return}if(/^ct-/.test(t.id)&&GT.facCont){prevContadores();return}if(t.id==="gt-genmes"){GT.genMes=t.value;render()}else if(t.id==="gt-gensolo"){GT.genSolo=t.checked;render()}});
 document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.closest("[data-tf]");if(!t||!gtVer())return;const act=t.dataset.tf;
+  if(act==="genargp"){e.preventDefault();const id=t.dataset.id,a=S.alumnos.get(id),v=+t.dataset.v;if(!a||!(v>=0))return;
+    if(!t.dataset.ok){t.dataset.ok="1";t.textContent=`¿Precio especial de ${eur(v)} para siempre? Pulsa otra vez`;return}
+    const M=matrizDe(a);if(M.l.length!==1)return;t.disabled=true;
+    if(await guardarMatriz(id,[{...M.l[0],aj:v,mot:"Precio de Argos"}])){toast(`${titulo(a.nombre)}: precio especial de ${eur(v)} guardado`);render()}else t.disabled=false;return}
   if(act==="gen"){e.preventDefault();GT.gen=true;render();scrollTo(0,0)}else if(act==="genno"){e.preventDefault();GT.gen=false;render()}
   else if(act==="fac"){e.preventDefault();GT.fac=true;render();scrollTo(0,0)}else if(act==="facno"){e.preventDefault();GT.fac=false;GT.facCont=null;render()}
   else if(act==="facsem"){e.preventDefault();GT.facSem=sumaDias(GT.facSem,+t.dataset.d);render()}

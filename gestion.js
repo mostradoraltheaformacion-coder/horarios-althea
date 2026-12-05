@@ -2064,23 +2064,24 @@ function generarRecibos(mes){
   out.forEach((x,i)=>x.num=`ENSAYO-${mes.replace("-","")}-${String(i+1).padStart(4,"0")}`);
   return {mes,l:out,avisos,tot:r2(out.reduce((s,x)=>s+x.tot,0)),totArg:r2(out.reduce((s,x)=>s+(x.argos||0),0)),conArg:out.filter(x=>x.argos!=null).length};
 }
+function genNumerar(G){if(!(G.mes>="2027-01"))return 0;const C=contadores().alb,y=+G.mes.slice(0,4);let max=0;
+  for(const [,b] of S.alumnos)for(const r of b.recibos||[])if(r&&r.origen==="app"&&r.serie!=="HX"&&+r.anio===y)max=Math.max(max,+r.num||0);let nx=Math.max(max+1,+C.ini||1);
+  for(const x of G.l)if(x.ya)x.num=x.ya.numero;else if(!x.falta)x.num=fmtContador(C,nx++,y);else x.num="sin número (falta precio)";return nx}
 function vGenerar(){
   const ms=[todayISO().slice(0,7),mesSig(todayISO().slice(0,7)),...mesesConRecibos()].filter((v,i,l)=>l.indexOf(v)===i).sort().reverse();
   if(!GT.genMes)GT.genMes=mesSig(todayISO().slice(0,7));const G=generarRecibos(GT.genMes);
   /* 05/12/2026: desde enero de 2027 se crean de verdad (albaranes con el contador de Argos, A27/000001…). Numeración prevista en orden alfabético. */
-  const real=GT.genMes>="2027-01",C=contadores().alb,yN=+GT.genMes.slice(0,4);let nx=0;
-  if(real){let max=0;for(const [,b] of S.alumnos)for(const r of b.recibos||[])if(r&&r.origen==="app"&&r.serie!=="HX"&&+r.anio===yN)max=Math.max(max,+r.num||0);nx=Math.max(max+1,+C.ini||1);
-    for(const x of G.l)if(x.ya)x.num=x.ya.numero;else if(!x.falta)x.num=fmtContador(C,nx++,yN);else x.num="sin número (falta precio)"}
+  const real=GT.genMes>="2027-01",C=contadores().alb,yN=+GT.genMes.slice(0,4),nx=genNumerar(G);
   const nCrear=G.l.filter(x=>!x.ya&&!x.falta).length,puede=real&&todayISO()>=GT.genMes+"-01"&&gtVer(),G_=G;
   const dif=x=>x.ya?`<span class="note" style="color:var(--ok)">✓ creado</span>`:x.argos==null?(x.ref?(Math.abs(x.ref.tot-x.tot)<0.005?`<span class="note">${mesTxt(x.ref.mes).split(" ")[0]}: igual</span>`:`<span class="note" style="color:var(--warn)">${mesTxt(x.ref.mes).split(" ")[0]}: ${eur(x.ref.tot)} (${eurS(r2(x.tot-x.ref.tot))})</span>`):`<span class="note">${real?"nuevo":"sin recibo en Argos"}</span>`):Math.abs(x.argos-x.tot)<0.005?`<span class="note" style="color:var(--ok)">= Argos</span>`:`<span class="note" style="color:var(--warn)">Argos ${eur(x.argos)} (${eurS(r2(x.tot-x.argos))})</span>`;
-  const vis=GT.genSolo?G.l.filter(x=>x.falta||x.hd||(x.argos!=null&&Math.abs(x.argos-x.tot)>0.005)):G.l;
+  const vis=GT.genSolo?G.l.filter(x=>x.falta||x.hd||(x.argos!=null&&Math.abs(x.argos-x.tot)>0.005)||(x.argos==null&&(!x.ref||Math.abs(x.ref.tot-x.tot)>0.005))):G.l,nProp=G.l.filter(x=>!x.guardada&&!x.falta&&!x.hd).length;
   return `<div class="bar"><h2>Recibos del mes · ensayo</h2><span class="legend"><button class="btn small" data-tf="genno">← Volver a Tarifas</button></span></div>
   ${real?`<div class="aviso ${puede?"pend":"info"}" style="display:block;margin-bottom:8px"><b>${mesTxt(GT.genMes)}: ${nCrear} recibo${nCrear===1?"":"s"} por crear</b>${G.l.some(x=>x.ya)?` · ${G.l.filter(x=>x.ya).length} ya creados`:""}. Numeración prevista: ${nCrear?`${esc(G.l.find(x=>!x.ya&&!x.falta).num)} a ${esc(fmtContador(C,nx-1,yN))}`:"—"}. Se emiten con fecha ${fmtFecha(GT.genMes+"-01")}, quedan pendientes de cobro y la familia los ve en su perfil. ${G.l.some(x=>x.falta)?`<b style="color:var(--bad)">${G.l.filter(x=>x.falta).length} sin precio: no se crean hasta que tengan tarifa.</b> `:""}
     ${puede?(nCrear?`<button class="btn small primary" data-tf="gencrear" style="margin-left:6px">Crear los ${nCrear} recibos de ${mesTxt(GT.genMes)}</button>`:""):`<br><span class="note">Prueba: así quedarían. El botón para crearlos aparece el ${fmtFecha(GT.genMes+"-01")}. Antes, comprueba en Argos que ese mes no se generan allí, para que no salgan dos veces.</span>`}</div>`:""}
   <div class="aviso info" style="display:block"><b>Ensayo: no se crea ningún recibo.</b> Así saldrían los recibos con la tarifa de cada alumno. Si el alumno tiene un recibo de horas extra (HX) <b>pendiente</b>, sus líneas pasan a este recibo y el HX se anulará con la nota «incluido en…»; los HX ya pagados no se tocan. También se suman las horas extra antiguas sin recibo ni cobradas en Argos. Compáralos con los de Argos. Desde enero de 2027 los crea de verdad (albaranes A27/…): elige el mes de enero.</div>
   <div class="bar" style="gap:8px;flex-wrap:wrap;margin-top:8px"><label class="f" style="flex:0 1 180px">Mes<select id="gt-genmes">${ms.map(m=>`<option value="${m}" ${m===GT.genMes?"selected":""}>${mesTxt(m)}</option>`).join("")}</select></label>
     <label class="chk" style="margin:0"><input type="checkbox" id="gt-gensolo" ${GT.genSolo?"checked":""}><span>Solo los que no cuadran</span></label>
-    <button class="btn" data-tf="genxls" style="margin-left:auto">Descargar Excel</button></div>
+    ${nProp&&gtVer()?`<button class="btn" data-tf="genprop" style="margin-left:auto" title="Guarda como tarifa del alumno la propuesta (según Argos) de los que no tienen avisos, para que no dependa de Argos">Guardar las ${nProp} tarifas propuestas</button>`:""}<button class="btn" data-tf="genxls" style="${nProp&&gtVer()?"":"margin-left:auto"}">Descargar Excel</button></div>
   <div class="stats"><div class="stat"><b>${G.l.length}</b><span>Recibos</span></div><div class="stat"><b>${eur(G.tot)}</b><span>Total a cobrar</span></div>
     <div class="stat"><b>${G.conArg?eur(G.totArg):"—"}</b><span>${G.conArg?`En Argos (${G.conArg} con recibo ese mes)`:"Argos aún no tiene recibos de ese mes"}</span></div>
     <div class="stat"><b style="${G.avisos.length?"color:var(--warn)":""}">${G.avisos.length}</b><span>Avisos</span></div></div>
@@ -2093,14 +2094,18 @@ function vGenerar(){
 }
 async function generarExcel(){
   try{await cargarJs(XLSXJS)}catch(_){toast("No se ha podido cargar el generador de Excel.");return}
-  const G=generarRecibos(GT.genMes),X=window.XLSX,wb=X.utils.book_new();
-  X.utils.book_append_sheet(wb,X.utils.aoa_to_sheet([["Nº (ensayo)","Alumno","Concepto","Importe","Nota","Total recibo","Argos","Diferencia","Recibos de Argos de ese mes"],
-    ...G.l.flatMap(x=>x.lin.map((l,i)=>[x.num,titulo(x.a.nombre),l.concepto,l.importe,l.nota,i?"":x.tot,i?"":x.argos,i?"":(x.argos==null?"":r2(x.tot-x.argos)),i?"":x.argosD||""]))]),"Recibos");
+  const G=generarRecibos(GT.genMes),X=window.XLSX,wb=X.utils.book_new();genNumerar(G);
+  X.utils.book_append_sheet(wb,X.utils.aoa_to_sheet([["Nº","Alumno","Concepto","Importe","Nota","Total recibo","Argos","Diferencia","Recibos de Argos de ese mes","Mes anterior","Total mes anterior","Diferencia con el mes anterior","Tarifa"],
+    ...G.l.flatMap(x=>x.lin.map((l,i)=>[x.num,titulo(x.a.nombre),l.concepto,l.importe,l.nota,i?"":x.tot,i?"":x.argos,i?"":(x.argos==null?"":r2(x.tot-x.argos)),i?"":x.argosD||"",i||!x.ref?"":x.ref.mes,i||!x.ref?"":x.ref.tot,i||!x.ref?"":r2(x.tot-x.ref.tot),i?"":(x.guardada?"guardada":"propuesta")]))]),"Recibos");
   if(G.avisos.length)X.utils.book_append_sheet(wb,X.utils.aoa_to_sheet([["Alumno","Aviso"],...G.avisos.map(v=>[titulo(v.a.nombre),v.txt])]),"Avisos");
   X.writeFile(wb,`recibos-ensayo-${G.mes}.xlsx`);
 }
 document.addEventListener("change",e=>{const t=e.target;if(!t)return;if(t.id==="gt-facsem"&&t.value){GT.facSem=lunesSem(t.value);render();return}if(/^ct-/.test(t.id)&&GT.facCont){prevContadores();return}if(t.id==="gt-genmes"){GT.genMes=t.value;render()}else if(t.id==="gt-gensolo"){GT.genSolo=t.checked;render()}});
 document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.closest("[data-tf]");if(!t||!gtVer())return;const act=t.dataset.tf;
+  if(act==="genprop"){e.preventDefault();const L=generarRecibos(GT.genMes).l.filter(x=>!x.guardada&&!x.falta&&!x.hd);if(!L.length)return;
+    if(!t.dataset.ok){t.dataset.ok="1";t.textContent=`¿Guardar ${L.length} tarifas tal como salen? Pulsa otra vez`;return}t.disabled=true;let ok=0;
+    for(const x of L){const a=S.alumnos.get(x.id);if(!a)continue;const M=matrizDe(a);if(M.guardada||!M.l.length)continue;if(await guardarMatriz(x.id,M.l.map(y=>({...y}))))ok++;else break;t.textContent=`Guardando… ${ok} de ${L.length}`}
+    toast(`${ok} tarifas guardadas`);render();return}
   if(act==="gencrear"){e.preventDefault();const mes=GT.genMes;if(!(mes>="2027-01"&&todayISO()>=mes+"-01"))return;const G=generarRecibos(mes),L=G.l.filter(x=>!x.ya&&!x.falta);if(!L.length)return;
     if(!t.dataset.ok){t.dataset.ok="1";t.textContent=`¿Crear ${L.length} recibos por ${eur(r2(L.reduce((s,x)=>s+x.tot,0)))}? Pulsa otra vez`;return}
     t.disabled=true;const C=contadores().alb,y=+mes.slice(0,4),nm=mesTxt(mes).replace(/^./,c=>c.toUpperCase());let max=0;

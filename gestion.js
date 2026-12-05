@@ -2064,20 +2064,23 @@ function generarRecibos(mes){
   out.forEach((x,i)=>x.num=`ENSAYO-${mes.replace("-","")}-${String(i+1).padStart(4,"0")}`);
   return {mes,l:out,avisos,tot:r2(out.reduce((s,x)=>s+x.tot,0)),totArg:r2(out.reduce((s,x)=>s+(x.argos||0),0)),conArg:out.filter(x=>x.argos!=null).length};
 }
+/* 05/12/2026: prueba antes de enero con alumnos ficticios cuyo nombre empieza por «PRUEBA»: su recibo lleva serie PRU (PRUEBA-0001),
+   no gasta la numeración real y nunca entra en la creación real */
+const esAlPrueba=a=>/^PRUEBA\b/i.test(String(a&&a.nombre||"").trim());
 function genNumerar(G){if(!(G.mes>="2027-01"))return 0;const C=contadores().alb,y=+G.mes.slice(0,4);let max=0;
-  for(const [,b] of S.alumnos)for(const r of b.recibos||[])if(r&&r.origen==="app"&&r.serie!=="HX"&&+r.anio===y)max=Math.max(max,+r.num||0);let nx=Math.max(max+1,+C.ini||1);
-  for(const x of G.l)if(x.ya)x.num=x.ya.numero;else if(!x.falta)x.num=fmtContador(C,nx++,y);else x.num="sin número (falta precio)";return nx}
+  for(const [,b] of S.alumnos)for(const r of b.recibos||[])if(r&&r.origen==="app"&&r.serie!=="HX"&&r.serie!=="PRU"&&+r.anio===y)max=Math.max(max,+r.num||0);let nx=Math.max(max+1,+C.ini||1);
+  for(const x of G.l)if(x.ya)x.num=x.ya.numero;else if(esAlPrueba(x.a))x.num="PRUEBA";else if(!x.falta)x.num=fmtContador(C,nx++,y);else x.num="sin número (falta precio)";return nx}
 function vGenerar(){
   const ms=[todayISO().slice(0,7),mesSig(todayISO().slice(0,7)),...mesesConRecibos()].filter((v,i,l)=>l.indexOf(v)===i).sort().reverse();
   if(!GT.genMes)GT.genMes=mesSig(todayISO().slice(0,7));const G=generarRecibos(GT.genMes);
   /* 05/12/2026: desde enero de 2027 se crean de verdad (albaranes con el contador de Argos, A27/000001…). Numeración prevista en orden alfabético. */
   const real=GT.genMes>="2027-01",C=contadores().alb,yN=+GT.genMes.slice(0,4),nx=genNumerar(G);
-  const nCrear=G.l.filter(x=>!x.ya&&!x.falta).length,puede=real&&todayISO()>=GT.genMes+"-01"&&gtVer(),G_=G;
+  const nCrear=G.l.filter(x=>!x.ya&&!x.falta&&!esAlPrueba(x.a)).length,nPru=G.l.filter(x=>!x.ya&&!x.falta&&esAlPrueba(x.a)).length,puede=real&&todayISO()>=GT.genMes+"-01"&&gtVer(),G_=G;
   const dif=x=>x.ya?`<span class="note" style="color:var(--ok)">✓ creado</span>`:x.argos==null?(x.ref?(Math.abs(x.ref.tot-x.tot)<0.005?`<span class="note">${mesTxt(x.ref.mes).split(" ")[0]}: igual</span>`:`<span class="note" style="color:var(--warn)">${mesTxt(x.ref.mes).split(" ")[0]}: ${eur(x.ref.tot)} (${eurS(r2(x.tot-x.ref.tot))})</span>`):`<span class="note">${real?"nuevo":"sin recibo en Argos"}</span>`):Math.abs(x.argos-x.tot)<0.005?`<span class="note" style="color:var(--ok)">= Argos</span>`:`<span class="note" style="color:var(--warn)">Argos ${eur(x.argos)} (${eurS(r2(x.tot-x.argos))})</span>`;
   const vis=GT.genSolo?G.l.filter(x=>x.falta||x.hd||(x.argos!=null&&Math.abs(x.argos-x.tot)>0.005)||(x.argos==null&&(!x.ref||Math.abs(x.ref.tot-x.tot)>0.005))):G.l,nProp=G.l.filter(x=>!x.guardada&&!x.falta&&!x.hd).length;
   return `<div class="bar"><h2>Recibos del mes · ensayo</h2><span class="legend"><button class="btn small" data-tf="genno">← Volver a Tarifas</button></span></div>
-  ${real?`<div class="aviso ${puede?"pend":"info"}" style="display:block;margin-bottom:8px"><b>${mesTxt(GT.genMes)}: ${nCrear} recibo${nCrear===1?"":"s"} por crear</b>${G.l.some(x=>x.ya)?` · ${G.l.filter(x=>x.ya).length} ya creados`:""}. Numeración prevista: ${nCrear?`${esc(G.l.find(x=>!x.ya&&!x.falta).num)} a ${esc(fmtContador(C,nx-1,yN))}`:"—"}. Se emiten con fecha ${fmtFecha(GT.genMes+"-01")}, quedan pendientes de cobro y la familia los ve en su perfil. ${G.l.some(x=>x.falta)?`<b style="color:var(--bad)">${G.l.filter(x=>x.falta).length} sin precio: no se crean hasta que tengan tarifa.</b> `:""}
-    ${puede?(nCrear?`<button class="btn small primary" data-tf="gencrear" style="margin-left:6px">Crear los ${nCrear} recibos de ${mesTxt(GT.genMes)}</button>`:""):`<br><span class="note">Prueba: así quedarían. El botón para crearlos aparece el ${fmtFecha(GT.genMes+"-01")}. Antes, comprueba en Argos que ese mes no se generan allí, para que no salgan dos veces.</span>`}</div>`:""}
+  ${real?`<div class="aviso ${puede?"pend":"info"}" style="display:block;margin-bottom:8px"><b>${mesTxt(GT.genMes)}: ${nCrear} recibo${nCrear===1?"":"s"} por crear</b>${G.l.some(x=>x.ya)?` · ${G.l.filter(x=>x.ya).length} ya creados`:""}. Numeración prevista: ${nCrear?`${esc(G.l.find(x=>!x.ya&&!x.falta&&!esAlPrueba(x.a)).num)} a ${esc(fmtContador(C,nx-1,yN))}`:"—"}. Se emiten con fecha ${fmtFecha(GT.genMes+"-01")}, quedan pendientes de cobro y la familia los ve en su perfil. ${G.l.some(x=>x.falta)?`<b style="color:var(--bad)">${G.l.filter(x=>x.falta).length} sin precio: no se crean hasta que tengan tarifa.</b> `:""}
+    ${puede?(nCrear?`<button class="btn small primary" data-tf="gencrear" style="margin-left:6px">Crear los ${nCrear} recibos de ${mesTxt(GT.genMes)}</button>`:""):`<br><span class="note">Prueba: así quedarían. El botón para crearlos aparece el ${fmtFecha(GT.genMes+"-01")}. Antes, comprueba en Argos que ese mes no se generan allí, para que no salgan dos veces.</span>`}${real&&gtVer()&&nPru?`<br><button class="btn small" data-tf="gencrear" data-pru="1" style="margin-top:6px">Crear ${nPru===1?"el recibo de prueba":`los ${nPru} recibos de prueba`} (alumnos «PRUEBA…»)</button> <span class="note">Serie PRUEBA: no gasta la numeración real. Después se anula.</span>`:""}</div>`:""}
   <div class="aviso info" style="display:block"><b>Ensayo: no se crea ningún recibo.</b> Así saldrían los recibos con la tarifa de cada alumno. Si el alumno tiene un recibo de horas extra (HX) <b>pendiente</b>, sus líneas pasan a este recibo y el HX se anulará con la nota «incluido en…»; los HX ya pagados no se tocan. También se suman las horas extra antiguas sin recibo ni cobradas en Argos. Compáralos con los de Argos. Desde enero de 2027 los crea de verdad (albaranes A27/…): elige el mes de enero.</div>
   <div class="bar" style="gap:8px;flex-wrap:wrap;margin-top:8px"><label class="f" style="flex:0 1 180px">Mes<select id="gt-genmes">${ms.map(m=>`<option value="${m}" ${m===GT.genMes?"selected":""}>${mesTxt(m)}</option>`).join("")}</select></label>
     <label class="chk" style="margin:0"><input type="checkbox" id="gt-gensolo" ${GT.genSolo?"checked":""}><span>Solo los que no cuadran</span></label>
@@ -2106,13 +2109,13 @@ document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.c
     if(!t.dataset.ok){t.dataset.ok="1";t.textContent=`¿Guardar ${L.length} tarifas tal como salen? Pulsa otra vez`;return}t.disabled=true;let ok=0;
     for(const x of L){const a=S.alumnos.get(x.id);if(!a)continue;const M=matrizDe(a);if(M.guardada||!M.l.length)continue;if(await guardarMatriz(x.id,M.l.map(y=>({...y}))))ok++;else break;t.textContent=`Guardando… ${ok} de ${L.length}`}
     toast(`${ok} tarifas guardadas`);render();return}
-  if(act==="gencrear"){e.preventDefault();const mes=GT.genMes;if(!(mes>="2027-01"&&todayISO()>=mes+"-01"))return;const G=generarRecibos(mes),L=G.l.filter(x=>!x.ya&&!x.falta);if(!L.length)return;
+  if(act==="gencrear"){e.preventDefault();const mes=GT.genMes,pru=!!t.dataset.pru;if(!(mes>="2027-01"&&(pru||todayISO()>=mes+"-01")))return;const G=generarRecibos(mes),L=G.l.filter(x=>!x.ya&&!x.falta&&esAlPrueba(x.a)===pru);if(!L.length)return;
     if(!t.dataset.ok){t.dataset.ok="1";t.textContent=`¿Crear ${L.length} recibos por ${eur(r2(L.reduce((s,x)=>s+x.tot,0)))}? Pulsa otra vez`;return}
     t.disabled=true;const C=contadores().alb,y=+mes.slice(0,4),nm=mesTxt(mes).replace(/^./,c=>c.toUpperCase());let max=0;
-    for(const [,b] of S.alumnos)for(const r of b.recibos||[])if(r&&r.origen==="app"&&r.serie!=="HX"&&+r.anio===y)max=Math.max(max,+r.num||0);let num=Math.max(max+1,+C.ini||1),ok=0,mal=[];
+    for(const [,b] of S.alumnos)for(const r of b.recibos||[])if(r&&r.origen==="app"&&(pru?r.serie==="PRU":r.serie!=="HX"&&r.serie!=="PRU"&&+r.anio===y))max=Math.max(max,+r.num||0);let num=pru?max+1:Math.max(max+1,+C.ini||1),ok=0,mal=[];
     for(const x of L){const a=S.alumnos.get(x.id);if(!a)continue;if((a.recibos||[]).some(r=>r&&r.origen==="app"&&r.tipo==="mes"&&r.mes===mes&&r.estado!=="anulado"))continue;
-      const numero=fmtContador(C,num,y);
-      const r={id:uid(),numero,num,anio:y,emitido:mes+"-01",concepto:x.lin.length===1?x.lin[0].concepto:nm,importe:x.tot,lineas:x.lin.map(l=>({txt:l.concepto,imp:+l.importe||0,...(l.hx?{hx:l.hx}:{})})),estado:"pendiente",pagado:"",forma:"",origen:"app",tipo:"mes",mes,t:nowISO(),por:quienSoy()};
+      const numero=pru?`PRUEBA-${String(num).padStart(4,"0")}`:fmtContador(C,num,y);
+      const r={id:uid(),numero,num,anio:y,emitido:mes+"-01",concepto:x.lin.length===1?x.lin[0].concepto:nm,importe:x.tot,lineas:x.lin.map(l=>({txt:l.concepto,imp:+l.importe||0,...(l.hx?{hx:l.hx}:{})})),estado:"pendiente",pagado:"",forma:"",origen:"app",tipo:"mes",mes,...(pru?{serie:"PRU",prueba:true}:{}),t:nowISO(),por:quienSoy()};
       const recibos=[...(a.recibos||[]).map(o=>o&&o.serie==="HX"&&x.hx.includes(o.numero)?{...o,estado:"anulado",anulado:true,nota:`incluido en ${numero}`}:o),r];
       const exI=new Set(x.lin.filter(l=>l.ext).map(l=>l.ext)),extras=exI.size?(a.extras||[]).map(e=>e&&exI.has(e.id)?{...e,cobro:{recibo:numero,t:nowISO()}}:e):null;
       if(await save(x.id,{recibos,...(extras?{extras}:{})})){a.recibos=recibos;if(extras)a.extras=extras;ok++;num++;t.textContent=`Creando… ${ok} de ${L.length}`}else{mal.push(titulo(a.nombre));break}}
@@ -3132,7 +3135,7 @@ async function evRecibo(id){const e=evDe(id);if(!e||!e.cobro||e.cobro.estado!=="
     if(!await save(aid,{recibos,telefonos:tels,...(e.tipo==="psico"?{psico:true}:{})}))return;a.recibos=recibos;a.telefonos=tels;
     for(const x of grupo)if(x.id!==id&&x.alumno!==aid)await evActualizar(x.id,{alumno:aid},"");
     await evActualizar(id,{alumno:aid,cobro:{...e.cobro,estado:"recibo",recibo:r.numero,rt:nowISO(),rpor:quienSoy()}},`Recibo ${r.numero} creado: se cobra en Caja`);return}
-  const C=contadores().alb,y=+todayISO().slice(0,4);let max=0;for(const [,x] of S.alumnos)for(const r of x.recibos||[])if(r&&r.origen==="app"&&r.serie!=="HX"&&+r.anio===y)max=Math.max(max,+r.num||0);
+  const C=contadores().alb,y=+todayISO().slice(0,4);let max=0;for(const [,x] of S.alumnos)for(const r of x.recibos||[])if(r&&r.origen==="app"&&r.serie!=="HX"&&r.serie!=="PRU"&&+r.anio===y)max=Math.max(max,+r.num||0);
   const num=Math.max(max+1,+C.ini||1),r={id:uid(),numero:fmtContador(C,num,y),num,anio:y,emitido:todayISO(),concepto:e.cobro.concepto,importe:e.cobro.importe,estado:"pendiente",pagado:"",forma:"",origen:"app",evento:e.id};
   const recibos=[...(a.recibos||[]),r];if(!await save(aid,{recibos,telefonos:tels,...(e.tipo==="psico"?{psico:true}:{})}))return;a.recibos=recibos;a.telefonos=tels;
   for(const x of grupo)if(x.id!==id&&x.alumno!==aid)await evActualizar(x.id,{alumno:aid},"");
@@ -3210,7 +3213,7 @@ document.head.insertAdjacentHTML("beforeend",`<style>.week .nm.evc{border-left:3
 .week .nm.evc:hover{background:color-mix(in srgb,var(--pc,#888) 20%,transparent)}</style>`);
 /* Recibo creado en la app (desde 2027): usa el contador de albaranes; lo usan la preinscripción por enlace (03/11/2026). */
 async function crearReciboApp(aid,concepto,importe,extra){const a=S.alumnos.get(aid);if(!a)return null;
-  const C=contadores().alb,y=+todayISO().slice(0,4);let max=0;for(const [,x] of S.alumnos)for(const r of x.recibos||[])if(r&&r.origen==="app"&&r.serie!=="HX"&&+r.anio===y)max=Math.max(max,+r.num||0);
+  const C=contadores().alb,y=+todayISO().slice(0,4);let max=0;for(const [,x] of S.alumnos)for(const r of x.recibos||[])if(r&&r.origen==="app"&&r.serie!=="HX"&&r.serie!=="PRU"&&+r.anio===y)max=Math.max(max,+r.num||0);
   const num=Math.max(max+1,+C.ini||1),r={id:uid(),numero:fmtContador(C,num,y),num,anio:y,emitido:todayISO(),concepto,importe:Math.round(+importe*100)/100,estado:"pendiente",pagado:"",forma:"",origen:"app",...(extra||{})};
   const recibos=[...(a.recibos||[]),r];if(!await save(aid,{recibos}))return null;a.recibos=recibos;return r}
 

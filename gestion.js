@@ -2019,6 +2019,9 @@ function generarRecibos(mes){
   for(const [id,a] of sortedAlumnos()){
     if(a.baja||a.bloqueado)continue;if(!a.clases.length&&a.argos!=="activo"&&!(a.matriz&&(a.matriz.l||[]).length))continue;
     if(a.exento){avisos.push({id,a,txt:"No paga (familiar, beca…): sin recibo"});continue}
+    /* 05/12/2026: quien paga cada clase (clases sueltas) no lleva recibo del mes: cada clase genera su recibo HX al darla.
+       En el ensayo de diciembre salían 5 × 18 € de Antonio Verdugo (Argos: 36 €, las clases dadas) */
+    if(a.sueltas||a.argos==="sueltas"){avisos.push({id,a,txt:"Paga cada clase (clases sueltas): sin recibo del mes, cada clase lleva su recibo"});continue}
     const M=calcMatriz(a,TM),lin=[];
     const HD=horasDescuadre(a,M,TM);if(HD)avisos.push({id,a,txt:`Horario de ${HD.hor} h/semana y tarifa de ${fmtNum(HD.tar)} h: revisa la tarifa${HD.sug?` (¿${HD.sug.nombre}?)`:""}`});
     const finM=isoDe(new Date(+mes.slice(0,4),+mes.slice(5,7),0));let salt=0;
@@ -2034,7 +2037,7 @@ function generarRecibos(mes){
     if(!lin.length){if(a.clases.length&&!salt)avisos.push({id,a,txt:"Tiene clases pero no tiene tarifa: no saldría recibo"});continue}
     const falta=lin.some(l=>l.importe==null),tot=r2(lin.reduce((s,l)=>s+(+l.importe||0),0));
     const arg=(a.recibos||[]).filter(r=>r&&String(r.emitido||"").startsWith(mes)),ta=arg.length?r2(arg.reduce((s,r)=>s+(+r.importe||0),0)):null;
-    out.push({id,a,lin,tot,falta,hd:HD,hx:hx.map(r=>r.numero),guardada:M.guardada,argos:ta,argosN:arg.map(r=>r.numero).filter(Boolean)})}
+    out.push({id,a,lin,tot,falta,hd:HD,hx:hx.map(r=>r.numero),guardada:M.guardada,argos:ta,argosN:arg.map(r=>r.numero).filter(Boolean),argosD:arg.map(r=>`${r.numero||"?"} ${String(r.concepto||r.curso||"").slice(0,70)} ${eur(+r.importe||0)}`.replace(/\s+/g," ").trim()).join(" | ")})}
   out.forEach((x,i)=>x.num=`ENSAYO-${mes.replace("-","")}-${String(i+1).padStart(4,"0")}`);
   return {mes,l:out,avisos,tot:r2(out.reduce((s,x)=>s+x.tot,0)),totArg:r2(out.reduce((s,x)=>s+(x.argos||0),0)),conArg:out.filter(x=>x.argos!=null).length};
 }
@@ -2056,13 +2059,13 @@ function vGenerar(){
     <span class="note" style="min-width:150px;font-variant-numeric:tabular-nums">${x.num}</span>
     <span class="grow" style="white-space:normal;flex-basis:240px"><a href="#" data-act="ir" data-id="${esc(x.id)}" style="color:inherit"><b>${esc(titulo(x.a.nombre))}</b></a>${x.guardada?"":` <span class="badge b-off" title="Tarifa propuesta según Argos, aún sin guardar">propuesta</span>`}${x.hd?`<br><span class="note" style="color:var(--warn)">Horario de ${x.hd.hor} h/semana y tarifa de ${fmtNum(x.hd.tar)} h.</span>${x.hd.sug?` <button class="btn small primary" data-tf="hcambia" data-id="${esc(x.id)}" data-c="${esc(x.hd.sug.nombre)}">Cambiar a ${esc(x.hd.sug.nombre)} (${eur(x.hd.sug.precio)})</button>`:` <a href="#" class="note" data-act="ir" data-id="${esc(x.id)}">Revisar en su ficha</a>`}`:""}
       ${x.lin.map(l=>`<br><span class="note">${esc(l.concepto)} · ${l.importe==null?`<span style="color:var(--bad)">sin precio</span>`:eur(l.importe)}${l.nota?` · ${esc(l.nota)}`:""}</span>`).join("")}</span>
-    <span style="text-align:right;min-width:140px"><b>${x.falta?"—":eur(x.tot)}</b><br>${dif(x)}</span></div>`).join("")||`<div class="empty">Todo cuadra.</div>`}</div>`;
+    <span style="text-align:right;min-width:140px"><b>${x.falta?"—":eur(x.tot)}</b><br>${dif(x)}${x.argos!=null&&Math.abs(x.argos-x.tot)>0.005&&x.argosD?`<br><span class="note" style="white-space:normal;display:inline-block;max-width:260px">${esc(x.argosD)}</span>`:""}</span></div>`).join("")||`<div class="empty">Todo cuadra.</div>`}</div>`;
 }
 async function generarExcel(){
   try{await cargarJs(XLSXJS)}catch(_){toast("No se ha podido cargar el generador de Excel.");return}
   const G=generarRecibos(GT.genMes),X=window.XLSX,wb=X.utils.book_new();
-  X.utils.book_append_sheet(wb,X.utils.aoa_to_sheet([["Nº (ensayo)","Alumno","Concepto","Importe","Nota","Total recibo","Argos","Diferencia"],
-    ...G.l.flatMap(x=>x.lin.map((l,i)=>[x.num,titulo(x.a.nombre),l.concepto,l.importe,l.nota,i?"":x.tot,i?"":x.argos,i?"":(x.argos==null?"":r2(x.tot-x.argos))]))]),"Recibos");
+  X.utils.book_append_sheet(wb,X.utils.aoa_to_sheet([["Nº (ensayo)","Alumno","Concepto","Importe","Nota","Total recibo","Argos","Diferencia","Recibos de Argos de ese mes"],
+    ...G.l.flatMap(x=>x.lin.map((l,i)=>[x.num,titulo(x.a.nombre),l.concepto,l.importe,l.nota,i?"":x.tot,i?"":x.argos,i?"":(x.argos==null?"":r2(x.tot-x.argos)),i?"":x.argosD||""]))]),"Recibos");
   if(G.avisos.length)X.utils.book_append_sheet(wb,X.utils.aoa_to_sheet([["Alumno","Aviso"],...G.avisos.map(v=>[titulo(v.a.nombre),v.txt])]),"Avisos");
   X.writeFile(wb,`recibos-ensayo-${G.mes}.xlsx`);
 }

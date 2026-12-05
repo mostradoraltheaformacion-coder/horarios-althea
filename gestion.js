@@ -174,6 +174,19 @@ function cursoParaHoras(curso,hh,TM){if(!hh)return null;const b=cursoSinHoras(cu
   for(const [k,c] of TM)if(nzC(k)!==nzC(curso)&&cursoSinHoras(k)===b&&horasDeCurso(k)===hh&&c&&c.precio!=null)return c;return null}
 function horasDescuadre(a,M,TM){if(!a||a.baja||a.sueltas||a.exento)return null;const hh=(a.clases||[]).length;if(M.horas==null||!hh||M.horas===hh)return null;
   const sug=M.l.length===1?cursoParaHoras(M.l[0].curso,hh,TM):null;return {tar:M.horas,hor:hh,sug}}
+/* 05/12/2026 (titular): ajuste de un solo mes (descuento o recargo) sobre el recibo mensual, sin tocar la tarifa: «este mes viene menos y paga 25»
+   y el mes siguiente vuelve a su precio. alumnos/<id>.ajMes = {"2026-12":{imp:-20,mot:"…",t,por}} */
+const ajDe=(a,mes)=>{const x=a&&a.ajMes&&a.ajMes[mes];return x&&isFinite(+x.imp)&&+x.imp!==0?{imp:+x.imp,mot:String(x.mot||"")}:null};
+async function guardarAjMes(id,mes,imp,mot){const a=S.alumnos.get(id);if(!a)return false;const o={...(a.ajMes||{})};
+  if(imp==null)delete o[mes];else o[mes]={imp:r2(imp),mot:String(mot||"").slice(0,120),t:nowISO(),por:quienSoy()};setStatus("Guardando…");
+  try{await S.db.collection("alumnos").doc(id).update({ajMes:o,actualizado:todayISO()});a.ajMes=o;setStatus("Guardado");return true}
+  catch(e){console.error(e);setStatus("Sin guardar");toast("No se ha podido guardar el ajuste. Inténtalo de nuevo.");return false}}
+function vAjMes(id,a,arMes,dif){const mesAct=todayISO().slice(0,7),ls=Object.keys(a.ajMes||{}).filter(m=>ajDe(a,m)&&m>=sumaDias(mesAct+"-01",-62).slice(0,7)).sort();
+  const F=GT.ajmes&&GT.ajmes.id===id?GT.ajmes:null;
+  return `${ls.map(m=>{const x=ajDe(a,m);return `<div class="row"><span class="grow note">Solo ${mesTxt(m)}: ${x.imp<0?"descuento":"recargo"}${x.mot?` · ${esc(x.mot)}`:""}</span><b style="font-variant-numeric:tabular-nums">${x.imp>0?"+":""}${eur(x.imp)}</b><button class="btn small" data-tf="ajmquitar" data-id="${esc(id)}" data-m="${m}" aria-label="Quitar el ajuste" title="Quitar el ajuste">×</button></div>`}).join("")}
+  ${F?`<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:flex-end;margin-top:6px"><label class="f" style="flex:0 1 150px">Mes<input type="month" id="gt-amm" value="${esc(F.mes||mesAct)}"></label><label class="f" style="flex:0 1 130px" title="En negativo es un descuento (−20); en positivo, un recargo">Importe (€, −20 = descuento)<input type="text" inputmode="decimal" id="gt-ami" value="${F.imp!=null?esc(fmtNum(F.imp)):""}"></label><label class="f" style="flex:1 1 200px">Motivo<input type="text" id="gt-amt" maxlength="120" placeholder="Ej.: este mes viene menos días"></label><button class="btn small primary" data-tf="ajmok" data-id="${esc(id)}">Guardar</button><button class="btn small" data-tf="ajmno">Cancelar</button></div>
+    <p class="note" style="margin:4px 0 0">Solo cambia el recibo de ese mes; la tarifa sigue igual y el mes siguiente vuelve a su precio.</p>`
+  :`<div class="row" style="margin-top:2px"><span class="grow"></span>${dif?`<button class="btn small" data-tf="ajmabrir" data-id="${esc(id)}" data-m="${arMes}" data-v="${dif}">Solo ${mesTxt(arMes)}: ${dif>0?"+":""}${eur(dif)}</button>`:""}<button class="btn small" data-tf="ajmabrir" data-id="${esc(id)}">+ Ajuste de un mes</button></div>`}`}
 function vTarifaAl(id,a){
   if(!gtVer())return "";
   /* 26/11/2026 (titular): los alumnos de clases sueltas no tienen curso en Argos ni recibo mensual: cada clase del horario con
@@ -196,8 +209,8 @@ function vTarifaAl(id,a){
     const sub=esp?`Precio especial: ${esc(y.mot||"")}${t!=null?` (tarifa ${eur(t)})`:""}`:y.ant?(cc.ant!=null?`Antiguo alumno (tarifa ${eur(t)})`:`<span style="color:var(--warn)">Marcado como antiguo alumno, pero el curso no tiene precio de antiguos en Tarifas</span>`):"";
     const ini=inicioLinea(a,y),sub2=ini&&ini>=sumaDias(todayISO(),-62)?`Empieza el ${fmtFecha(ini)}${y.ini?"":" (alta en Argos)"}: el primer mes paga la parte proporcional`:"";
     return `<div class="row"><span class="grow">${esc(y.curso)}${sub?`<br><span class="note">${sub}</span>`:""}${sub2?`<br><span class="note">${sub2}</span>`:""}</span><b style="font-variant-numeric:tabular-nums">${pl!=null?eur(pl):`<span style="color:var(--bad)">sin precio</span>`}</b></div>`}).join("");
-  const ar=argosMes(a,M.guardada?null:M.mes),difA=ar&&M.l.length&&!M.falta&&Math.abs(ar.total-M.total)>0.5&&!M.l.some(y=>{const i=inicioLinea(a,y);return i&&i.startsWith(ar.mes)&&i.slice(8,10)!=="01"}),/* 05/12/2026: el mes en que empieza paga la parte proporcional: no se compara */cA=difA?antiguoEncaja(M,ar.total,TM):null,ajF=GT.aj&&GT.aj.id===id;
-  const avA=difA&&!a.baja&&!a.exento&&!a.sueltas?`<div class="aviso pend" style="display:block;margin-top:6px"><b>En Argos paga ${eur(ar.total)}</b> (${mesTxt(ar.mes)}) y con esta tarifa saldría ${eur(M.total)}.
+  const ar=argosMes(a,M.guardada?null:M.mes),ajA=ar?(ajDe(a,ar.mes)||{imp:0}).imp:0,difA=ar&&M.l.length&&!M.falta&&Math.abs(ar.total-M.total-ajA)>0.5&&!M.l.some(y=>{const i=inicioLinea(a,y);return i&&i.startsWith(ar.mes)&&i.slice(8,10)!=="01"}),/* 05/12/2026: el mes en que empieza paga la parte proporcional: no se compara */cA=difA?antiguoEncaja(M,ar.total,TM):null,ajF=GT.aj&&GT.aj.id===id;
+  const avA=difA&&!a.baja&&!a.exento&&!a.sueltas?`<div class="aviso pend" style="display:block;margin-top:6px"><b>En Argos paga ${eur(ar.total)}</b> (${mesTxt(ar.mes)}) y con esta tarifa saldría ${eur(r2(M.total+ajA))}. Si es algo solo de ese mes, usa «Solo ${mesTxt(ar.mes)}»; si es su precio de siempre:
       ${cA?` Coincide con el precio de antiguos alumnos de ${esc(cA.nombre)}. <button class="btn small primary" data-tf="antok" data-id="${esc(id)}">Antiguo alumno (${eur(cA.ant)})</button>`:M.l.length===1&&ar.n===1&&!ajF?` <button class="btn small" data-tf="ajabrir" data-id="${esc(id)}">Mantener ${eur(ar.total)} (precio especial)</button>`:" Ajústalo con «Cambiar»."}
       ${ajF?`<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-top:6px"><label class="f" style="flex:1 1 220px">Motivo del precio especial de ${eur(ar.total)}<input type="text" id="gt-ajm" maxlength="120" placeholder="Ej.: hermanos, acuerdo con la familia"></label><button class="btn small primary" data-tf="ajok" data-id="${esc(id)}" data-v="${ar.total}">Guardar</button><button class="btn small" data-tf="ajno">Cancelar</button></div>`:""}</div>`:"";
   const est=M.guardada?`<span class="badge b-si">Guardada</span>`:`<span class="badge b-off">Propuesta según Argos${M.mes?" ("+MESES[+M.mes.slice(5)-1]+")":""}</span>`;
@@ -205,7 +218,7 @@ function vTarifaAl(id,a){
   return `<div><div class="bar" style="margin-bottom:4px"><b style="font-size:14px;margin-right:auto">Tarifa del alumno</b>${est}</div>
     ${a.exento?`<p class="note">No paga (familiar, beca…): no se le generarán recibos.</p>`:""}
     ${filas||`<p class="note">Sin cursos: no se le generarían recibos.</p>`}
-    ${M.l.length?`<div class="row"><span class="grow"><b>Total al mes</b></span><b style="font-variant-numeric:tabular-nums">${M.falta?"—":eur(M.total)}</b></div>`:""}${avA}${av}
+    ${M.l.length?`<div class="row"><span class="grow"><b>Total al mes</b></span><b style="font-variant-numeric:tabular-nums">${M.falta?"—":eur(M.total)}</b></div>${a.exento?"":vAjMes(id,a,ar?ar.mes:"",difA&&!a.baja?r2(ar.total-M.total-ajA):0)}`:""}${avA}${av}
     <div class="row" style="gap:8px;margin-top:4px">${M.guardada?`<span class="note grow">Guardada el ${fmtFecha(String(M.t).slice(0,10))}${M.por?" por "+esc(M.por):""}</span>`:(difA?`<span class="note grow">Aún no está guardada. Arregla antes la diferencia con Argos.</span>`:`<span class="note grow">Aún no está guardada. Revísala y guárdala.</span><button class="btn small" data-tf="mguardarprop" data-id="${esc(id)}">Guardar así</button>`)}<button class="btn small" data-tf="meditar" data-id="${esc(id)}">Cambiar</button></div></div>`;
 }
 
@@ -257,6 +270,12 @@ document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.c
     t.disabled=true;if(await guardarMatriz(t.dataset.id,M.l.map(y=>({curso:nzC(y.curso)})))){render();toast("Tarifa del alumno guardada")}else t.disabled=false}
   else if(act==="ajabrir"){GT.aj={id:t.dataset.id};render();setTimeout(()=>{const i=$("#gt-ajm");if(i)i.focus()},0)}
   else if(act==="ajno"){GT.aj=null;render()}
+  else if(act==="ajmabrir"){GT.ajmes={id:t.dataset.id,mes:t.dataset.m||"",imp:t.dataset.v!=null?+t.dataset.v:null};render();setTimeout(()=>{const i=$("#gt-amt");if(i)i.focus()},0)}
+  else if(act==="ajmno"){GT.ajmes=null;render()}
+  else if(act==="ajmok"){const id=t.dataset.id,mes=String(($("#gt-amm")||{}).value||""),v=parseFloat(String(($("#gt-ami")||{}).value||"").replace(/\s/g,"").replace("−","-").replace(",",".")),mot=String(($("#gt-amt")||{}).value||"").trim();
+    if(!/^\d{4}-\d\d$/.test(mes)){toast("Elige el mes");return}if(!isFinite(v)||!v){toast("Pon el importe: en negativo si es un descuento (−20)");return}if(!mot){toast("Pon el motivo");return}
+    t.disabled=true;if(await guardarAjMes(id,mes,v,mot)){GT.ajmes=null;toast(`Ajuste de ${eur(v)} solo para ${mesTxt(mes)}`);render()}else t.disabled=false}
+  else if(act==="ajmquitar"){if(!t.dataset.ok){t.dataset.ok="1";t.textContent="¿Quitar?";return}if(await guardarAjMes(t.dataset.id,t.dataset.m,null))render()}
   else if(act==="ajok"){const id=t.dataset.id,a=S.alumnos.get(id),v=+t.dataset.v,mot=String(($("#gt-ajm")||{}).value||"").trim();if(!a)return;
     if(!mot){toast("Escribe el motivo del precio especial");return}const M=matrizDe(a);if(M.l.length!==1)return;
     t.disabled=true;if(await guardarMatriz(id,[{curso:nzC(M.l[0].curso),aj:v,mot:mot.slice(0,120)}])){GT.aj=null;render();toast(`${titulo(a.nombre)}: precio especial de ${eur(v)} guardado`)}else t.disabled=false}
@@ -2030,6 +2049,7 @@ function generarRecibos(mes){
       const pr=prorrateo(a,mes,ini);
       lin.push(pr&&p!=null?{concepto:`${nombreMes} · ${l.curso} (desde el ${fmtFecha(ini)})`,importe:r2(p*pr.f),nota:[nb,`proporcional: ${pr.q} de ${pr.tot} clases de ${eur(p)}`].filter(Boolean).join(" · ")}
         :{concepto:`${nombreMes} · ${l.curso}`,importe:p,nota:nb})}
+    {const x=ajDe(a,mes);if(x&&lin.length)lin.push({concepto:`${nombreMes} · ${x.imp<0?"descuento":"ajuste"}${x.mot?": "+x.mot:""}`,importe:x.imp,nota:"solo este mes"})}
     for(const e of a.extras||[]){if(!e||e.anulada||e.cobro||!e.fecha||e.fecha>=mes+"-01")continue;if(typeof hxActivo==="function"&&e.id&&hxActivo(id,e))continue;const imp=tarifaDe(a,e);lin.push({concepto:`Hora extra ${fmtFecha(e.fecha)} con ${e.profe}`,importe:imp,nota:imp==null?"sin tarifa de hora extra":"",extra:true})}
     /* 15/11/2026 (titular, opción B): los recibos HX pendientes pasan al recibo del mes como líneas y el HX se anula («incluido en …») */
     const hx=lin.some(l=>!l.extra)?(a.recibos||[]).filter(r=>r&&r.serie==="HX"&&r.estado!=="pagado"&&r.estado!=="anulado"&&!r.anulado&&String(r.emitido||"")<=finM):[];
@@ -2059,7 +2079,7 @@ function vGenerar(){
     <span class="note" style="min-width:150px;font-variant-numeric:tabular-nums">${x.num}</span>
     <span class="grow" style="white-space:normal;flex-basis:240px"><a href="#" data-act="ir" data-id="${esc(x.id)}" style="color:inherit"><b>${esc(titulo(x.a.nombre))}</b></a>${x.guardada?"":` <span class="badge b-off" title="Tarifa propuesta según Argos, aún sin guardar">propuesta</span>`}${x.hd?`<br><span class="note" style="color:var(--warn)">Horario de ${x.hd.hor} h/semana y tarifa de ${fmtNum(x.hd.tar)} h.</span>${x.hd.sug?` <button class="btn small primary" data-tf="hcambia" data-id="${esc(x.id)}" data-c="${esc(x.hd.sug.nombre)}">Cambiar a ${esc(x.hd.sug.nombre)} (${eur(x.hd.sug.precio)})</button>`:` <a href="#" class="note" data-act="ir" data-id="${esc(x.id)}">Revisar en su ficha</a>`}`:""}
       ${x.lin.map(l=>`<br><span class="note">${esc(l.concepto)} · ${l.importe==null?`<span style="color:var(--bad)">sin precio</span>`:eur(l.importe)}${l.nota?` · ${esc(l.nota)}`:""}</span>`).join("")}</span>
-    <span style="text-align:right;min-width:140px"><b>${x.falta?"—":eur(x.tot)}</b><br>${dif(x)}${x.argosP!=null&&gtVer()?`<br><button class="btn small" data-tf="genargp" data-id="${esc(x.id)}" data-v="${x.argosP}" title="Guarda ${eur(x.argosP)} como precio especial en la tarifa del alumno (motivo: precio de Argos). Solo si ese es su precio de siempre, no si este mes lleva algo más.">Poner precio de Argos (${eur(x.argosP)})</button>`:""}${x.argos!=null&&Math.abs(x.argos-x.tot)>0.005&&x.argosD?`<br><span class="note" style="white-space:normal;display:inline-block;max-width:260px">${esc(x.argosD)}</span>`:""}</span></div>`).join("")||`<div class="empty">Todo cuadra.</div>`}</div>`;
+    <span style="text-align:right;min-width:140px"><b>${x.falta?"—":eur(x.tot)}</b><br>${dif(x)}${x.argos!=null&&x.argos<x.tot-0.005&&!x.hx.length&&gtVer()?`<br><button class="btn small" data-tf="genajm" data-id="${esc(x.id)}" data-m="${esc(G.mes||"")}" data-v="${r2(x.argos-x.tot)}" title="Descuento solo de este mes en su recibo; la tarifa no cambia">Solo este mes: ${eur(r2(x.argos-x.tot))}</button>`:""}${x.argosP!=null&&gtVer()?`<br><button class="btn small" data-tf="genargp" data-id="${esc(x.id)}" data-v="${x.argosP}" title="Guarda ${eur(x.argosP)} como precio especial en la tarifa del alumno (motivo: precio de Argos). Solo si ese es su precio de siempre, no si este mes lleva algo más.">Poner precio de Argos (${eur(x.argosP)})</button>`:""}${x.argos!=null&&Math.abs(x.argos-x.tot)>0.005&&x.argosD?`<br><span class="note" style="white-space:normal;display:inline-block;max-width:260px">${esc(x.argosD)}</span>`:""}</span></div>`).join("")||`<div class="empty">Todo cuadra.</div>`}</div>`;
 }
 async function generarExcel(){
   try{await cargarJs(XLSXJS)}catch(_){toast("No se ha podido cargar el generador de Excel.");return}
@@ -2071,6 +2091,9 @@ async function generarExcel(){
 }
 document.addEventListener("change",e=>{const t=e.target;if(!t)return;if(t.id==="gt-facsem"&&t.value){GT.facSem=lunesSem(t.value);render();return}if(/^ct-/.test(t.id)&&GT.facCont){prevContadores();return}if(t.id==="gt-genmes"){GT.genMes=t.value;render()}else if(t.id==="gt-gensolo"){GT.genSolo=t.checked;render()}});
 document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.closest("[data-tf]");if(!t||!gtVer())return;const act=t.dataset.tf;
+  if(act==="genajm"){e.preventDefault();const id=t.dataset.id,m=t.dataset.m,v=+t.dataset.v;if(!m||!v)return;
+    if(!t.dataset.ok){t.dataset.ok="1";t.textContent=`¿Descuento de ${eur(v)} solo en ${mesTxt(m)}? Pulsa otra vez`;return}
+    t.disabled=true;if(await guardarAjMes(id,m,v,"ajuste de ese mes (como en Argos)")){toast("Ajuste guardado solo para ese mes");render()}else t.disabled=false;return}
   if(act==="genargp"){e.preventDefault();const id=t.dataset.id,a=S.alumnos.get(id),v=+t.dataset.v;if(!a||!(v>=0))return;
     if(!t.dataset.ok){t.dataset.ok="1";t.textContent=`¿Precio especial de ${eur(v)} para siempre? Pulsa otra vez`;return}
     const M=matrizDe(a);if(M.l.length!==1)return;t.disabled=true;

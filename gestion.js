@@ -2041,6 +2041,12 @@ function generarRecibos(mes){
     /* 05/12/2026: quien paga cada clase (clases sueltas) no lleva recibo del mes: cada clase genera su recibo HX al darla.
        En el ensayo de diciembre salían 5 × 18 € de Antonio Verdugo (Argos: 36 €, las clases dadas) */
     if(a.sueltas||a.argos==="sueltas"){avisos.push({id,a,txt:"Paga cada clase (clases sueltas): sin recibo del mes, cada clase lleva su recibo"});continue}
+    /* 05/12/2026 (titular): si una familia paga la beca a final de diciembre, los meses siguientes se hacen por adelantado en Argos
+       (recibos emitidos en diciembre con el concepto «Enero 2027», «ENE-27»…). Ese mes ya está cobrado: no se le hace otro. */
+    {const [yy,mm]=mes.split("-").map(Number),nmL=MESES[mm-1].toLowerCase(),ab=nmL.slice(0,3),y2=String(yy).slice(2),
+      re=new RegExp(`\\b(${nmL}\\s*(de\\s*)?(${yy}|${y2})|${ab}[\\s.\\-/]*(${yy}|${y2})|0?${mm}[/\\-](${yy}|${y2}))\\b`,"i");
+      const pre=(a.recibos||[]).find(r=>r&&r.origen!=="app"&&r.serie!=="HX"&&r.estado!=="anulado"&&String(r.emitido||"")<mes+"-01"&&re.test(String(r.concepto||"")+" "+String(r.curso||"")));
+      if(pre){avisos.push({id,a,txt:`Ya tiene el recibo de ${MESES[mm-1].toLowerCase()} hecho por adelantado en Argos (${pre.numero||"sin número"}, ${eur(+pre.importe||0)}): no se le hace otro`});continue}}
     const M=calcMatriz(a,TM),lin=[];
     const HD=horasDescuadre(a,M,TM);if(HD)avisos.push({id,a,txt:`Horario de ${HD.hor} h/semana y tarifa de ${fmtNum(HD.tar)} h: revisa la tarifa${HD.sug?` (¿${HD.sug.nombre}?)`:""}`});
     const finM=isoDe(new Date(+mes.slice(0,4),+mes.slice(5,7),0));let salt=0;

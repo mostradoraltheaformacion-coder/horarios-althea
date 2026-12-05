@@ -3929,6 +3929,10 @@ function pdTarjetas(){gbEscuchar();const hoy=todayISO(),hoyM=hoy.slice(0,7),L=[]
     if(C.efSin>0.5)add("fact",`Efectivo cobrado sin ingresar: ${eur(C.efSin)}`,"Cobrado en contado desde el inicio y no ingresado en el cajero. Se factura cuando se ingresa.",{v:"fac",info:true})});
   pdTry(()=>{faEscuchar();if(!FA.ok)return;const b=FA.docs.filter(d=>d.estado==="borrador").length,nc=FA.docs.filter(d=>d.estado==="emitida"&&!d.cobro);
     if(b)add("fact",`${b} factura${b===1?"":"s"} de talleres en borrador`,"Sin emitir todavía.",{v:"facturacion"});
+    /* 05/12/2026: si ya ha entrado en el banco un ingreso con el total exacto de una factura de taller sin cobrar, se avisa para marcarla
+       cobrada (así el ingreso pasa a «Talleres» y no se suma a los cobros de alumnos en la facturación semanal) */
+    for(const d of nc){const m=movs.find(m=>m.cuenta!=="caja"&&m.importe>0&&m.cat!=="talleres"&&Math.abs(m.importe-(+d.total||0))<0.005&&String(m.fv||"")>=String(d.fecha||""));
+      if(m)add("fact",`Ha entrado el cobro de la factura ${d.numero}?`,`${fmtFecha(fMov(m))} · ${String(m.concepto||"").slice(0,60)} · ${eur(m.importe)}. Ábrela en Facturación de talleres y pulsa «Marcar cobrada»: el ingreso pasa a «Talleres» y no cuenta como cobro de alumnos.`,{v:"facturacion"})}
     if(nc.length)add("fact",`${nc.length} factura${nc.length===1?"":"s"} de talleres sin cobrar`,`${eur(r2(nc.reduce((s,d)=>s+(+d.total||0),0)))} pendientes.`,{v:"facturacion",info:true})});
   /* Asesoría */
   pdTry(()=>{aseEscuchar();if(!GB.ase)return;for(const m of cerrados){const x=GB.ase[m];

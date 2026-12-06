@@ -398,7 +398,7 @@ details.fh{display:block}details.fh summary{cursor:pointer}
 </main>
 <div id="layer"></div>
 <script>window.__fbListo=new Promise(r=>{window.__fbResolver=r});window.__preListo=new Promise(r=>{window.__preResolver=r})</script>
-<script type="module" src="fb.js?v=06dic-v243"></script>
+<script type="module" src="fb.js?v=06dic-v244"></script>
 <script>
 const DIAS=["Lunes","Martes","Miércoles","Jueves","Viernes"];
 const HORAS=["10-11","11-12","3-4","4-5","5-6","6-7","7-8","8-9","9-10"];
@@ -1257,7 +1257,7 @@ function idPorNombre(n){n=n.replace(/\s+/g," ").trim().toUpperCase();for(const [
 
 
 /* ---------- vistas ---------- */
-const APP_VER="06dic-v243";
+const APP_VER="06dic-v244";
 /* Desplegables (<details>): la app vuelve a dibujar la pantalla cada vez que llegan datos, y se cerraban solos. Se recuerda lo que
    la usuaria abre o cierra (por el texto del título, sin números) y se respeta al volver a dibujar (08/11/2026). */
 const DET={};const detKey=d=>{const sm=d.querySelector("summary");return sm?sm.textContent.replace(/[\d.,€]+/g,"").replace(/\s+/g," ").trim().slice(0,60):""};
@@ -4102,8 +4102,35 @@ function conHistorial(a,patch){if(!a)return patch;const hoy=todayISO(),ant=new S
   for(const c of patch.clases)if(c&&!ant.has(clKey(c))&&!c.desde)c.desde=hoy;
   const clases=patch.clases;
   const ini=iniAl(a),quit=(a.clases||[]).filter(c=>!nue.has(clKey(c))&&(c.desde||ini||"")<hoy).map(c=>({...c,hasta:hoy}));
-  const lim=sumaDias(hoy,-400),hist=[...(a.clasesHist||[]).filter(c=>c&&String(c.hasta||"")>=lim),...quit];
+  const lim=sumaDias(hoy,-1830)/* 06/12/2026: 5 años, para «Horarios anteriores» */,hist=[...(a.clasesHist||[]).filter(c=>c&&String(c.hasta||"")>=lim),...quit];
   return {...patch,clases,...(quit.length||(a.clasesHist||[]).length!==hist.length?{clasesHist:hist}:{})}}
+/* 06/12/2026 (titular): horarios anteriores de un alumno (para cuando vuelve a apuntarse): clases quitadas (clasesHist), las que tenía al
+   darse de baja (clasesBaja) y, para lo que no quedó guardado, los días y horas en que se le pasó asistencia */
+function horariosAnt(a){if(!a)return [];const cur=new Set(a.baja?[]:(a.clases||[]).map(c=>c.dia+"|"+c.hora+"|"+c.profe)),out=new Map();
+  const add=(k,o)=>{if(cur.has(k))return;const x=out.get(k);if(!x){out.set(k,{n:0,...o});return}if(o.desde&&(!x.desde||o.desde<x.desde))x.desde=o.desde;if(String(o.hasta||"")>String(x.hasta||""))x.hasta=o.hasta;x.n+=o.n||0;if(o.ini!=null&&x.ini==null)x.ini=o.ini};
+  for(const c of a.clasesHist||[])if(c&&c.dia)add(c.dia+"|"+c.hora+"|"+c.profe,{dia:c.dia,hora:c.hora,profe:c.profe||"",ini:c.ini,desde:c.desde||"",hasta:String(c.hasta||"")});
+  if(a.baja)for(const c of a.clasesBaja||[])if(c&&c.dia)add(c.dia+"|"+c.hora+"|"+c.profe,{dia:c.dia,hora:c.hora,profe:c.profe||"",ini:c.ini,desde:c.desde||"",hasta:String(a.baja).slice(0,10)});
+  const ag=new Map();for(const [k,v] of Object.entries(a.asist||{})){if(!v||v.e!=="si")continue;const [f,h]=k.split("|");if(!/^\d{4}-\d\d-\d\d$/.test(f||"")||!h)continue;const d=diaDe(f);if(!DIAS.includes(d))continue;
+    const kk=d+"|"+h+"|"+(v.p||""),x=ag.get(kk)||{dia:d,hora:h,profe:v.p||"",desde:f,hasta:f,n:0};if(f<x.desde)x.desde=f;if(f>x.hasta)x.hasta=f;x.n++;ag.set(kk,x)}
+  for(const [k,x] of ag)if(x.n>=2||out.has(k))add(k,x);/* una sola clase suelta (recuperación, cambio de un día) no es un horario */
+  return [...out.values()].sort((p,q)=>String(q.hasta||"").localeCompare(String(p.hasta||"")))}
+const horAntTxt=x=>`${x.dia} ${HSHORT[x.hora]||x.hora||""}${x.ini!=null&&x.ini!==""&&!isNaN(+x.ini)?` (desde las ${regHm(+x.ini)})`:""}${x.profe?" con "+x.profe:""}`;
+const horAntFechas=x=>`${x.desde?"del "+fmtFecha(x.desde)+" ":""}${x.hasta?(x.desde?"al ":"hasta el ")+fmtFecha(x.hasta):""}${x.n?` · ${x.n} clase${x.n===1?"":"s"} con asistencia`:""}`;
+function vHorAnt(a){const l=horariosAnt(a);if(!l.length)return "";
+  return `<details style="margin:10px 0"><summary><b>Horarios anteriores</b> <span class="note">(${l.length}) · los días que venía antes</span></summary>
+    ${l.map(x=>`<div class="row"><span class="grow">${esc(horAntTxt(x))}</span><span class="note">${horAntFechas(x)}</span></div>`).join("")}
+    <p class="note" style="margin:4px 0 0">Sale de los cambios de horario, de la baja y de la asistencia apuntada en la app (desde octubre de 2026).</p></details>`}
+const nzBus=t=>String(t||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().replace(/\s+/g," ").trim();
+function semBusRes(){const q=nzBus(S.semQ);if(q.length<2)return "";const ws=q.split(" ");
+  const l=[...S.alumnos].filter(([,a])=>{const n=nzBus(a.nombre);return ws.every(w=>n.includes(w))}).slice(0,15);
+  if(!l.length)return `<p class="note" style="margin:6px 0 0">No hay ningún alumno con «${esc(S.semQ)}».</p>`;
+  return l.map(([id,a])=>{const ant=horariosAnt(a).slice(0,4);
+    return `<div class="row" style="align-items:flex-start;flex-wrap:wrap"><a href="#" data-act="ir" data-id="${esc(id)}" style="min-width:200px"><b>${esc(titulo(a.nombre))}</b></a>
+      <span class="grow" style="white-space:normal">${a.baja?`<span class="badge b-off">De baja desde ${fmtFecha(String(a.baja).slice(0,10))}</span> `:""}${!a.baja&&(a.clases||[]).length?`<b>Ahora:</b> ${esc(a.clases.map(regCl).join(" · "))}`:!a.baja?`<span class="note">Sin clases ahora</span>`:""}
+      ${ant.length?`<br><span class="note"><b>Antes:</b> ${ant.map(x=>esc(horAntTxt(x))+" ("+horAntFechas(x)+")").join(" · ")}</span>`:a.baja||!(a.clases||[]).length?`<br><span class="note">Sin horarios anteriores guardados</span>`:""}</span></div>`}).join("")}
+function vSemBus(){if(S.role!=="dir"||esMos())return "";
+  return `<div style="margin:6px 0 8px"><input type="search" id="sem-q" placeholder="Buscar alumno (también de baja) para ver qué días venía…" value="${esc(S.semQ||"")}" style="width:100%;max-width:520px" autocomplete="off"><div id="sem-res" class="fhl" style="margin-top:4px">${semBusRes()}</div></div>`}
+document.addEventListener("input",e=>{const t=e.target;if(t&&t.id==="sem-q"){S.semQ=t.value;const b=document.getElementById("sem-res");if(b)b.innerHTML=semBusRes()}});
 function iniAl(a){if(!a)return "";const ins=typeof ultimaIns==="function"?ultimaIns(a):null;const f=ins&&(ins.inicio||ins.fecha);if(f)return String(f).slice(0,10);
   return a.altaApp&&a.altaApp.t?String(a.altaApp.t).slice(0,10):""}
 function clasesEn(a,f){if(!a)return [];const ini=iniAl(a),ok=c=>c&&(c.desde||ini||"")<=f;
@@ -4180,7 +4207,7 @@ function vSemana(){
   const avisoInd=il.length?`<details class="aviso pend fh"><summary><b>${il.length} ${il.length===1?"hora individual tiene":"horas individuales tienen"} más de un alumno.</b> Pasa a los que sobren a otra hora o a una profesora con grupo.</summary>
     <div class="fhl">${il.map(x=>`<button class="row" style="width:100%;background:none;border:0;border-bottom:1px dashed var(--line);font:inherit;text-align:left;cursor:pointer;--pc:${pc(x.profe)}" data-act="celda" data-d="${x.dia}" data-h="${x.hora}"><span class="dot"></span><span class="grow">${esc(x.profe)} · ${x.dia} ${HSHORT[x.hora]}</span><span class="note">${x.l.length} alumnos</span></button>`).join("")}</div></details>`:"";
   return `<div class="bar"><h2>${titulo}</h2><span class="legend">${total} clases a la semana · ${S.alumnos.size} alumnos</span></div>
-  ${filtro}${typeof evBarra==="function"?evBarra():""}${hp?`<p class="hp"><b>${S.role==="profe"?"Tu horario":"Horario de "+esc(S.profe)}:</b> ${esc(hp)}</p>`:""}${avisoFuera}${avisoInd}${avisoSes}
+  ${filtro}${vSemBus()}${typeof evBarra==="function"?evBarra():""}${hp?`<p class="hp"><b>${S.role==="profe"?"Tu horario":"Horario de "+esc(S.profe)}:</b> ${esc(hp)}</p>`:""}${avisoFuera}${avisoInd}${avisoSes}
   ${S.profe?`<div class="bar dnav"><button class="btn small" data-act="semnav" data-d="-7" aria-label="Semana anterior">←</button><b>Semana del ${fCorta(lun)}</b><button class="btn small" data-act="semnav" data-d="7" aria-label="Semana siguiente">→</button><button class="btn small" data-act="semnav" data-d="0">Esta semana</button>
     <span class="note">${mueve?(S.role==="dir"?"Arrastra un alumno a otra casilla para moverlo: eliges si es solo esa vez o para siempre.":"Arrastra un alumno a otra casilla para moverlo de día, de hora o de profesora (solo esa vez o para siempre)."):""}</span></div>`:""}
   ${S.role==="profe"&&!S.pv?(()=>{const k=trasEntrantes().filter(x=>!x.r).length;return k?`<div class="aviso pend"><span>Una compañera te quiere pasar ${k===1?"una clase":k+" clases"}. Míralo en la pestaña Cambios.</span></div>`:""})():""}
@@ -4232,7 +4259,7 @@ function vFicha(id){
   return `<div class="detail">
     <div class="bar" style="margin:0">${avatarAl(a,"lg")}<h3>${esc(a.nombre)}</h3>${S.role==="dir"&&!S.ro?`<button class="btn small" data-act="renombrar" data-id="${id}">Cambiar nombre</button>`:""}${S.role==="dir"&&!S.ro&&!esMos()?`<button class="btn small" data-act="juntar" data-id="${id}" title="Si este alumno está dos veces en la app, junta aquí la otra ficha">Juntar con otra ficha</button>`:""}${S.role==="dir"?`<label class="btn small" style="cursor:pointer">${fotoAl(a)?"Cambiar foto":"Subir foto"}<input type="file" accept="image/*" data-fotoficha="${id}" hidden></label>${fotoAl(a)?`<button class="btn small" data-act="quitarfoto" data-id="${id}">Quitar foto</button>`:""}`:""}<span id="delbox" class="ed">${a.baja?`<span class="badge b-no">De baja desde ${fmtFecha(a.baja)}</span>${!esMos()?` <button class="btn small" data-act="reactbaja" data-id="${id}" title="Vuelve a ser alumno: se le quita la baja">Reactivar</button>`:""}`:`<button class="btn danger small" data-act="borrar" data-id="${id}">Dar de baja</button>`}</span></div>${S.role==="dir"&&S.juntar===id?vJuntar(id,a):""}${S.role==="dir"?altaFicha(id,a)+privFicha(id):""}${a.bloqueado?`<div class="aviso pend"><span>Datos bloqueados el ${fmtFecha(a.bloqueado.t)}. Se conservan solo el nombre y los recibos hasta el ${fmtFecha(a.bloqueado.hasta)}.</span></div>`:""}
     ${S.role==="dir"&&esAntiguo(a)?`<div class="aviso info"><span>No tiene horario ni recibos pendientes, así que no sale en la lista de alumnos actuales. Si le pones una clase, vuelve a salir.</span></div>`:""}
-    ${S.role==="dir"?(esMos()?"":vMatricula(a)+vTarifaAl(id,a)+vSueltas(id,a))+vAccesoFicha(id,a)+(esMos()?vRecibosLectura(a,id):vRecibosFicha(id,a))+vCambiosFicha(a)+(typeof vCitasFicha==="function"?vCitasFicha(id):""):esPlus()?(PLUS.m?vRecibosLectura(PLUS.m.get(id)):`<p class="note">${PLUS.err?esc(PLUS.err):"Cargando recibos…"}</p>`):""}
+    ${S.role==="dir"?(esMos()?"":vMatricula(a)+vTarifaAl(id,a)+vSueltas(id,a)+vHorAnt(a))+vAccesoFicha(id,a)+(esMos()?vRecibosLectura(a,id):vRecibosFicha(id,a))+vCambiosFicha(a)+(typeof vCitasFicha==="function"?vCitasFicha(id):""):esPlus()?(PLUS.m?vRecibosLectura(PLUS.m.get(id)):`<p class="note">${PLUS.err?esc(PLUS.err):"Cargando recibos…"}</p>`):""}
     ${S.role==="profe"&&recPend(a)?`<p style="margin:0">${marcaRec(a)} <span class="note">${recPend(a)===1?"Tiene 1 recibo pendiente de pago.":`Tiene ${recPend(a)} recibos pendientes de pago.`}</span></p>`:""}
     ${otras.length?`<p class="note" style="margin:0">También da clase con ${esc(otras.join(" y "))}.</p>`:""}
     ${S.role==="profe"&&a.sinFirmar?`<div class="aviso pend" style="display:block"><b>No ha firmado la inscripción.</b> Pídele (o a su familia) que la termine y acepte las condiciones del servicio: recepción le manda el enlace.</div>`:""}
@@ -5441,7 +5468,7 @@ function onLink(){
   if(S.esDir)arrancarDireccion(db);else arrancarCuenta(db,user);
 })();
 </script>
-<script src="gestion.js?v=06dic-v243"></script>
+<script src="gestion.js?v=06dic-v244"></script>
 
 
 </body></html>

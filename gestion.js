@@ -4018,6 +4018,7 @@ function pdTarjetas(){gbEscuchar();const hoy=todayISO(),hoyM=hoy.slice(0,7),L=[]
   /* Recibos atrasados y conflictos (datos de la app) */
   pdTry(()=>{const s=new Set();for(const [id,a] of sortedAlumnos())if((a.recibos||[]).some(r=>atrasado(r))&&!esperaBeca(a))s.add(id);
     if(s.size)add("rec",`${s.size} alumno${s.size===1?"":"s"} con recibos atrasados`,"Recibos de meses anteriores sin pagar. Desde la lista puedes avisarles por WhatsApp.",{v:"atrasados"})});
+  pdTry(()=>{const n=typeof bajaArgosLista==="function"?bajaArgosLista().length:0;if(n)add("rec",`${n} alumno${n===1?"":"s"} de baja en Argos ${n===1?"sigue":"siguen"} de alta en la app`,"Sin clases en la app ni curso en Argos. Si ya no vienen, dales de baja en Cobros → Cuadre Argos.",{v:"argos"})});
   pdTry(()=>{const n=misConflictos().length;if(n)add("rec",`${n} conflicto${n===1?"":"s"} de horario`,"Clases que se pisan o profesoras con dos cosas a la vez.",{v:"conflictos"})});
   /* 30/11/2026: vales regalo rellenados por contactar */
   pdTry(()=>{vlEscuchar();const nv=VL.docs.filter(v=>v.estado==="canjeado").length;if(nv)add0("vales",`${nv} vale${nv===1?"":"s"} regalo por contactar`,"Personas que han rellenado el vale del evento solidario: llámalas o escríbeles por WhatsApp.",{v:"vales"})},null);

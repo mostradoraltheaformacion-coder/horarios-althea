@@ -398,7 +398,7 @@ details.fh{display:block}details.fh summary{cursor:pointer}
 </main>
 <div id="layer"></div>
 <script>window.__fbListo=new Promise(r=>{window.__fbResolver=r});window.__preListo=new Promise(r=>{window.__preResolver=r})</script>
-<script type="module" src="fb.js?v=06dic-v242"></script>
+<script type="module" src="fb.js?v=06dic-v243"></script>
 <script>
 const DIAS=["Lunes","Martes","Miércoles","Jueves","Viernes"];
 const HORAS=["10-11","11-12","3-4","4-5","5-6","6-7","7-8","8-9","9-10"];
@@ -1257,7 +1257,7 @@ function idPorNombre(n){n=n.replace(/\s+/g," ").trim().toUpperCase();for(const [
 
 
 /* ---------- vistas ---------- */
-const APP_VER="06dic-v242";
+const APP_VER="06dic-v243";
 /* Desplegables (<details>): la app vuelve a dibujar la pantalla cada vez que llegan datos, y se cerraban solos. Se recuerda lo que
    la usuaria abre o cierra (por el texto del título, sin números) y se respeta al volver a dibujar (08/11/2026). */
 const DET={};const detKey=d=>{const sm=d.querySelector("summary");return sm?sm.textContent.replace(/[\d.,€]+/g,"").replace(/\s+/g," ").trim().slice(0,60):""};
@@ -2067,7 +2067,7 @@ async function responderMensaje(aid,mid,texto){
 let RECC={al:null,mes:"",hay:false};
 const hayRecibosMes=()=>{const mes=todayISO().slice(0,7);if(RECC.al!==S.alumnos||RECC.mes!==mes){RECC={al:S.alumnos,mes,hay:[...S.alumnos.values()].some(a=>(a.recibos||[]).some(r=>String(r.emitido).startsWith(mes)))}}return RECC.hay};
 function necesitaRecibo(a){
-  if(!a||!a.clases.length||a.baja||a.exento)return false;const mes=todayISO().slice(0,7);if((a.sinRecOk||[]).includes(mes))return false;if(porClaseDe(a))return false;const r=(a.recibos||[]).filter(x=>x&&!x.extra&&!x.clase);if(!r.length)return true;
+  if(!a||!a.clases.length||a.baja||a.exento)return false;const mes=todayISO().slice(0,7);if((a.sinRecOk||[]).includes(mes))return false;if(porClaseDe(a)||a.sueltas||a.argos==="sueltas")return false;/* 06/12/2026: clases sueltas: cada clase lleva su recibo, no hay recibo del mes */const r=(a.recibos||[]).filter(x=>x&&!x.extra&&!x.clase);if(!r.length)return true;
   return hayRecibosMes()&&!r.some(x=>String(x.emitido).startsWith(mes));
 }
 const sinReciboLista=()=>sortedAlumnos().filter(([,a])=>necesitaRecibo(a));
@@ -5441,7 +5441,7 @@ function onLink(){
   if(S.esDir)arrancarDireccion(db);else arrancarCuenta(db,user);
 })();
 </script>
-<script src="gestion.js?v=06dic-v242"></script>
+<script src="gestion.js?v=06dic-v243"></script>
 
 
 </body></html>

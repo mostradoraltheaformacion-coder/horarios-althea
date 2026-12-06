@@ -398,7 +398,7 @@ details.fh{display:block}details.fh summary{cursor:pointer}
 </main>
 <div id="layer"></div>
 <script>window.__fbListo=new Promise(r=>{window.__fbResolver=r});window.__preListo=new Promise(r=>{window.__preResolver=r})</script>
-<script type="module" src="fb.js?v=06dic-v245"></script>
+<script type="module" src="fb.js?v=06dic-v246"></script>
 <script>
 const DIAS=["Lunes","Martes","Miércoles","Jueves","Viernes"];
 const HORAS=["10-11","11-12","3-4","4-5","5-6","6-7","7-8","8-9","9-10"];
@@ -1257,7 +1257,7 @@ function idPorNombre(n){n=n.replace(/\s+/g," ").trim().toUpperCase();for(const [
 
 
 /* ---------- vistas ---------- */
-const APP_VER="06dic-v245";
+const APP_VER="06dic-v246";
 /* Desplegables (<details>): la app vuelve a dibujar la pantalla cada vez que llegan datos, y se cerraban solos. Se recuerda lo que
    la usuaria abre o cierra (por el texto del título, sin números) y se respeta al volver a dibujar (08/11/2026). */
 const DET={};const detKey=d=>{const sm=d.querySelector("summary");return sm?sm.textContent.replace(/[\d.,€]+/g,"").replace(/\s+/g," ").trim().slice(0,60):""};
@@ -4397,7 +4397,7 @@ function vArgos(){
   return `<div class="bar"><h2>Cuadre con Argos</h2><span class="legend">${S.argos?`Datos de Argos del ${fmtFecha(S.argos.importado)}`:"Sin datos de Argos"} <label class="btn small primary" style="cursor:pointer;margin-left:8px" title="Argos → Listado de cursos (PDF): actualiza quién está activo o de baja en Argos y sus cursos">Actualizar con el listado de cursos (PDF)<input type="file" id="ar-cursos" accept=".pdf,application/pdf" hidden></label></span></div>
   ${vArPend()}
   ${vArSinFicha()}
-  ${bajaArg.length?`<details class="aviso pend fh" style="display:block;margin-bottom:12px" open><summary><b>${bajaArg.length} alumno${bajaArg.length===1?"":"s"} de baja en Argos que en la app ${bajaArg.length===1?"sigue":"siguen"} de alta.</b> No ${bajaArg.length===1?"tiene":"tienen"} clases en la app ni curso activo en Argos. Si ya no viene${bajaArg.length===1?"":"n"}, dale${bajaArg.length===1?"":"s"} de baja aquí: deja${bajaArg.length===1?"":"n"} de salir en los alumnos actuales, en las tarifas y en los recibos del mes.</summary>
+  ${bajaArg.length?`<details class="aviso pend fh" style="display:block;margin-bottom:12px" open><summary><b>${bajaArg.length} alumno${bajaArg.length===1?"":"s"} de baja en Argos que en la app ${bajaArg.length===1?"sigue":"siguen"} de alta.</b> No ${bajaArg.length===1?"tiene":"tienen"} clases en la app ni curso activo en Argos. Si ya no viene${bajaArg.length===1?"":"n"}, dale${bajaArg.length===1?"":"s"} de baja aquí: deja${bajaArg.length===1?"":"n"} de salir en los alumnos actuales, en las tarifas y en los recibos del mes.${bajaArg.length>1?` <button class="btn small" data-act="bajaargostodos" style="margin-left:6px">Dar de baja a los ${bajaArg.length}</button>`:""}</summary>
     <div class="fhl">${bajaArg.map(([id,a])=>{const u=[...(a.recibos||[])].filter(r=>r&&r.emitido).sort((x,y)=>String(y.emitido).localeCompare(String(x.emitido)))[0],pend=(a.recibos||[]).filter(r=>r&&r.estado!=="pagado"&&r.estado!=="anulado").length;
       return `<div class="row"><a href="#" class="grow" data-act="ir" data-id="${esc(id)}" style="color:inherit;text-decoration:none"><b>${esc(titulo(a.nombre))}</b></a><span class="note">${u?`último recibo: ${esc(u.concepto||"")} (${fmtFecha(u.emitido)})`:"sin recibos"}${pend?` · <b style="color:var(--warn)">${pend} pendiente${pend===1?"":"s"}</b>: si en Argos está anulado, bórralo en su ficha`:""}</span><button class="btn small" data-act="bajaargos" data-id="${esc(id)}">Dar de baja en la app</button></div>`}).join("")}</div></details>`:""}
   <div class="stats">
@@ -4757,6 +4757,10 @@ document.addEventListener("click",async e=>{
     await guardarRecCfg({...cfg,petDesc:[...new Set([...(cfg.petDesc||[]),x.id])].slice(-300)});S.petSin=(S.petSin||[]).filter((_,k)=>k!==i);render();toast("Descartado")}
   else if(act==="tarifaok"&&S.role==="dir"&&!esMos()){const tf={};for(const n of NIVELES)for(const k of ["g","i"]){const el=$(`#tf-${n}-${k}`);if(!el)continue;const v=String(el.value||"").trim().replace(",",".");if(v==="")continue;if(isNaN(+v)||+v<0){toast(`Revisa el importe de ${n}`);return}tf[n+"|"+k]=+v}
     const cfg=S.recCfg||{};if(await guardarRecCfg({...cfg,tarifaExtra:tf})){render();toast("Tarifa guardada")}}
+  else if(act==="bajaargostodos"&&S.role==="dir"&&!esMos()){e.preventDefault();const L=bajaArgosLista();if(!L.length)return;
+    if(!t.dataset.ok){t.dataset.ok="1";t.textContent=`¿Dar de baja a los ${L.length}? Pulsa otra vez`;return}t.disabled=true;let n=0;
+    for(const [i,b] of L){if(await save(i,{baja:todayISO()})){b.baja=todayISO();n++;t.textContent=`Dando de baja… ${n} de ${L.length}`}else break}
+    toast(`${n} alumnos dados de baja en la app`);render()}
   else if(act==="bajaargos"&&a&&S.role==="dir"&&!esMos()){if(!t.dataset.ok){t.dataset.ok="1";t.textContent="¿Seguro? Pulsa otra vez";return}t.disabled=true;
     if(await save(id,{baja:todayISO()})){a.baja=todayISO();render();toast(`${titulo(a.nombre)} dado de baja en la app`)}else t.disabled=false}
   else if(act==="reactbaja"&&a&&S.role==="dir"&&!esMos()){t.disabled=true;if(await save(id,{baja:"",bajaCerrada:""})){a.baja="";a.bajaCerrada="";render();toast(`${titulo(a.nombre)} vuelve a estar de alta. Ponle sus clases y, si tiene que entrar, una clave nueva.`)}else t.disabled=false}
@@ -5476,7 +5480,7 @@ function onLink(){
   if(S.esDir)arrancarDireccion(db);else arrancarCuenta(db,user);
 })();
 </script>
-<script src="gestion.js?v=06dic-v245"></script>
+<script src="gestion.js?v=06dic-v246"></script>
 
 
 </body></html>

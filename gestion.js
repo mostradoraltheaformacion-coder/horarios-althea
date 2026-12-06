@@ -2045,7 +2045,7 @@ function generarRecibos(mes){
        (recibos emitidos en diciembre con el concepto «Enero 2027», «ENE-27»…). Ese mes ya está cobrado: no se le hace otro. */
     {const [yy,mm]=mes.split("-").map(Number),nmL=MESES[mm-1].toLowerCase(),ab=nmL.slice(0,3),y2=String(yy).slice(2),
       re=new RegExp(`\\b(${nmL}\\s*(de\\s*)?(${yy}|${y2})|${ab}[\\s.\\-/]*(${yy}|${y2})|0?${mm}[/\\-](${yy}|${y2}))\\b`,"i");
-      const pre=(a.recibos||[]).find(r=>r&&r.origen!=="app"&&r.serie!=="HX"&&r.estado!=="anulado"&&String(r.emitido||"")<mes+"-01"&&re.test(String(r.concepto||"")+" "+String(r.curso||"")));
+      const pre=mes>="2027-01"?(a.recibos||[]).find(r=>r&&r.origen!=="app"&&r.serie!=="HX"&&r.estado!=="anulado"&&!(typeof esReciboExtra==="function"&&esReciboExtra(a,r))&&(String(r.emitido||"").startsWith(mes)||String(r.emitido||"")<mes+"-01"&&re.test(String(r.concepto||"")+" "+String(r.curso||"")))):null;/* 06/12/2026: Argos hace los adelantados con la fecha de cada mes (Fernando Segundo: «Liquidación beca 25-26», emitidos el día 1 de cada mes) */
       if(pre){avisos.push({id,a,txt:`Ya tiene el recibo de ${MESES[mm-1].toLowerCase()} hecho por adelantado en Argos (${pre.numero||"sin número"}, ${eur(+pre.importe||0)}): no se le hace otro`});continue}}
     const M=calcMatriz(a,TM),lin=[];
     const HD=horasDescuadre(a,M,TM);if(HD)avisos.push({id,a,txt:`Horario de ${HD.hor} h/semana y tarifa de ${fmtNum(HD.tar)} h: revisa la tarifa${HD.sug?` (¿${HD.sug.nombre}?)`:""}`});

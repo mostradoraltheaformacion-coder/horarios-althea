@@ -398,7 +398,7 @@ details.fh{display:block}details.fh summary{cursor:pointer}
 </main>
 <div id="layer"></div>
 <script>window.__fbListo=new Promise(r=>{window.__fbResolver=r});window.__preListo=new Promise(r=>{window.__preResolver=r})</script>
-<script type="module" src="fb.js?v=06dic-v246"></script>
+<script type="module" src="fb.js?v=06dic-v247"></script>
 <script>
 const DIAS=["Lunes","Martes","Miércoles","Jueves","Viernes"];
 const HORAS=["10-11","11-12","3-4","4-5","5-6","6-7","7-8","8-9","9-10"];
@@ -1257,7 +1257,7 @@ function idPorNombre(n){n=n.replace(/\s+/g," ").trim().toUpperCase();for(const [
 
 
 /* ---------- vistas ---------- */
-const APP_VER="06dic-v246";
+const APP_VER="06dic-v247";
 /* Desplegables (<details>): la app vuelve a dibujar la pantalla cada vez que llegan datos, y se cerraban solos. Se recuerda lo que
    la usuaria abre o cierra (por el texto del título, sin números) y se respeta al volver a dibujar (08/11/2026). */
 const DET={};const detKey=d=>{const sm=d.querySelector("summary");return sm?sm.textContent.replace(/[\d.,€]+/g,"").replace(/\s+/g," ").trim().slice(0,60):""};
@@ -4383,7 +4383,9 @@ function vMatricula(a){
 }
 const recArgosReciente=a=>(a.recibos||[]).some(r=>(r.origen==="argos"||r.numero)&&String(r.emitido)>=sumaDias(todayISO(),-62));
 /* 06/12/2026 (titular, caso Leonor Franco Braza): de baja en Argos (último listado de cursos), sin clases en la app y aún de alta en la app */
-const bajaArgosLista=()=>sortedAlumnos().filter(([,a])=>a&&!a.baja&&a.argos==="baja"&&!(a.clases||[]).length&&!a.sueltas&&!a.exento);
+/* Solo los que molestan: los que salen en «Actuales» (recibos pendientes) o con recibo de los últimos 3 meses. Las fichas antiguas sin nada
+   pendiente ya van solas a «Sin horario ni pendientes» y no hace falta tocarlas (06/12/2026: salían 71, casi todas sin recibos) */
+const bajaArgosLista=()=>sortedAlumnos().filter(([,a])=>a&&!a.baja&&a.argos==="baja"&&!(a.clases||[]).length&&!a.sueltas&&!a.exento&&(!esAntiguo(a)||(a.recibos||[]).some(r=>r&&String(r.emitido||"")>=sumaDias(todayISO(),-92))));
 function vArgos(){
   const al=sortedAlumnos();
   const sinHorario=al.filter(([,a])=>a.argos==="activo"&&!a.clases.length&&!a.sueltas);
@@ -5480,7 +5482,7 @@ function onLink(){
   if(S.esDir)arrancarDireccion(db);else arrancarCuenta(db,user);
 })();
 </script>
-<script src="gestion.js?v=06dic-v246"></script>
+<script src="gestion.js?v=06dic-v247"></script>
 
 
 </body></html>

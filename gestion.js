@@ -191,6 +191,8 @@ function vTarifaAl(id,a){
   if(!gtVer())return "";
   /* 26/11/2026 (titular): los alumnos de clases sueltas no tienen curso en Argos ni recibo mensual: cada clase del horario con
      «Asistió» crea su recibo en la app, y ese recibo se hace a mano en Argos. Aquí no se propone tarifa mensual. */
+  if(!a.sueltas&&typeof soloConsultas==="function"&&soloConsultas(a)&&!(GT.edit&&GT.edit.id===id))return `<div><div class="bar" style="margin-bottom:4px"><b style="font-size:14px;margin-right:auto">Tarifa del alumno</b><span class="badge">Consultas con cita</span></div>
+    <p class="note" style="margin:0">Solo viene a consultas psicopedagógicas, con cita según la disponibilidad de Fani. No tiene horario fijo ni recibo mensual: cada sesión crea su recibo al marcarla como hecha en la cita (Semana → la cita → «Sesión hecha · cobrar»).</p></div>`;
   if(a.sueltas)return `<div><div class="bar" style="margin-bottom:4px"><b style="font-size:14px;margin-right:auto">Tarifa del alumno</b><span class="badge">Clases sueltas</span></div>
     <p class="note" style="margin:0">No tiene recibo mensual. Cada clase con «Asistió» crea su recibo en la app (${a.sueltas.precio?eur(+a.sueltas.precio)+" por clase":"con la tarifa de la hora de su nivel"}); después se hace a mano en Argos, con la misma fecha y el concepto «clase suelta».${a.argos==="activo"&&(a.matriculas||[]).some(m=>m&&+m.cuota>0)?` <b style="color:var(--warn)">En Argos todavía tiene un curso activo: dale de baja allí para que no le salga un recibo mensual.</b>`:""}</p></div>`;const TM=tfMapa(),dl=`<datalist id="gt-dl">${[...TM.values()].map(c=>`<option value="${esc(c.nombre)}">${c.precio!=null?eur(c.precio):""}</option>`).join("")}</datalist>`;
   if(GT.edit&&GT.edit.id===id){const l=GT.edit.l;
@@ -2040,6 +2042,7 @@ function generarRecibos(mes){
     if(a.exento){avisos.push({id,a,txt:"No paga (familiar, beca…): sin recibo"});continue}
     /* 05/12/2026: quien paga cada clase (clases sueltas) no lleva recibo del mes: cada clase genera su recibo HX al darla.
        En el ensayo de diciembre salían 5 × 18 € de Antonio Verdugo (Argos: 36 €, las clases dadas) */
+    if(typeof soloConsultas==="function"&&soloConsultas(a)){avisos.push({id,a,txt:"Solo consultas con cita (psicopedagogía): sin recibo del mes, cada sesión lleva su recibo"});continue}
     if(a.sueltas||a.argos==="sueltas"){avisos.push({id,a,txt:"Paga cada clase (clases sueltas): sin recibo del mes, cada clase lleva su recibo"});continue}
     /* 05/12/2026 (titular): si una familia paga la beca a final de diciembre, los meses siguientes se hacen por adelantado en Argos
        (recibos emitidos en diciembre con el concepto «Enero 2027», «ENE-27»…). Ese mes ya está cobrado: no se le hace otro. */

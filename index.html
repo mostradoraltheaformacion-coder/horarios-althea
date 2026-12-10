@@ -398,7 +398,7 @@ details.fh{display:block}details.fh summary{cursor:pointer}
 </main>
 <div id="layer"></div>
 <script>window.__fbListo=new Promise(r=>{window.__fbResolver=r});window.__preListo=new Promise(r=>{window.__preResolver=r})</script>
-<script type="module" src="fb.js?v=06dic-v249"></script>
+<script type="module" src="fb.js?v=10dic-v250"></script>
 <script>
 const DIAS=["Lunes","Martes","Miércoles","Jueves","Viernes"];
 const HORAS=["10-11","11-12","3-4","4-5","5-6","6-7","7-8","8-9","9-10"];
@@ -1265,7 +1265,7 @@ function idPorNombre(n){n=n.replace(/\s+/g," ").trim().toUpperCase();for(const [
 
 
 /* ---------- vistas ---------- */
-const APP_VER="06dic-v249";
+const APP_VER="10dic-v250";
 /* Desplegables (<details>): la app vuelve a dibujar la pantalla cada vez que llegan datos, y se cerraban solos. Se recuerda lo que
    la usuaria abre o cierra (por el texto del título, sin números) y se respeta al volver a dibujar (08/11/2026). */
 const DET={};const detKey=d=>{const sm=d.querySelector("summary");return sm?sm.textContent.replace(/[\d.,€]+/g,"").replace(/\s+/g," ").trim().slice(0,60):""};
@@ -5233,7 +5233,7 @@ document.addEventListener("input",e=>{const t=e.target;if(t&&S.ap&&(t.id==="ap-n
 
 /* ---------- arranque ---------- */
 const norm=(id,x)=>({nombre:x.nombre||id,clases:Array.isArray(x.clases)?x.clases:[],faltas:Array.isArray(x.faltas)?x.faltas:[],matriculas:Array.isArray(x.matriculas)?x.matriculas:[],argos:x.argos||"",
-  usuario:x.usuario||"",clave:x.clave||"",token:x.token||"",recibos:Array.isArray(x.recibos)?x.recibos:[],sinRecOk:Array.isArray(x.sinRecOk)?x.sinRecOk:[],exento:x.exento===true,psico:x.psico===true,beca:x.beca==="si"||x.beca==="no"?x.beca:"",altaApp:x.altaApp&&x.altaApp.t?{t:String(x.altaApp.t),por:String(x.altaApp.por||"")}:null,argosOk:x.argosOk&&x.argosOk.t?{t:String(x.argosOk.t),por:String(x.argosOk.por||"")}:null,cuadreOk:x.cuadreOk&&typeof x.cuadreOk==="object"&&!Array.isArray(x.cuadreOk)?x.cuadreOk:{},cuentas:Array.isArray(x.cuentas)?x.cuentas:[],pendRec:+x.pendRec||0,foto:x.foto&&idOk(x.foto.id)?{id:x.foto.id}:null,trasHechos:Array.isArray(x.trasHechos)?x.trasHechos:[],puntuales:Array.isArray(x.puntuales)?x.puntuales:[],confOk:Array.isArray(x.confOk)?x.confOk:[],avisosHorario:Array.isArray(x.avisosHorario)?x.avisosHorario:[],antiguo:x.antiguo||"",msgResp:x.msgResp&&typeof x.msgResp==="object"?x.msgResp:{},baja:x.baja||"",bajaCerrada:x.bajaCerrada||"",bloqueado:x.bloqueado&&x.bloqueado.hasta?{t:String(x.bloqueado.t||""),hasta:String(x.bloqueado.hasta)}:null,telefonos:Array.isArray(x.telefonos)?x.telefonos:[],telRel:x.telRel&&typeof x.telRel==="object"?x.telRel:{},pagador:x.pagador&&x.pagador.tel?x.pagador:null,asist:x.asist&&typeof x.asist==="object"?x.asist:{},petResp:x.petResp&&typeof x.petResp==="object"?x.petResp:{},inscripciones:Array.isArray(x.inscripciones)?x.inscripciones.filter(r=>r&&r.fecha):[],nivel:NIVELES.includes(x.nivel)?x.nivel:"",sueltas:x.sueltas&&typeof x.sueltas==="object"?{profes:Array.isArray(x.sueltas.profes)?x.sueltas.profes:[],precio:x.sueltas.precio!=null&&!isNaN(+x.sueltas.precio)?+x.sueltas.precio:null}:null,acc:x.acc&&x.acc.u?{u:String(x.acc.u),c:String(x.acc.c||"")}:null,ent:x.ent===true,env:x.env&&x.env.t?{t:String(x.env.t),por:String(x.env.por||"")}:null,extras:Array.isArray(x.extras)?x.extras.filter(e=>e&&e.id&&e.fecha):[],juntado:Array.isArray(x.juntado)?x.juntado:[],matriculaAvisos:Array.isArray(x.matriculaAvisos)?x.matriculaAvisos:[],cuadreRev:x.cuadreRev&&typeof x.cuadreRev==="object"?x.cuadreRev:{},addProf:Array.isArray(x.addProf)?x.addProf:[],cuad:x.cuad?1:0,ajMes:x.ajMes&&typeof x.ajMes==="object"?x.ajMes:{},...(x.matriz&&Array.isArray(x.matriz.l)?{matriz:{l:x.matriz.l.filter(l=>l&&typeof l.curso==="string"),t:String(x.matriz.t||""),por:String(x.matriz.por||"")}}:{})});
+  usuario:x.usuario||"",clave:x.clave||"",token:x.token||"",recibos:Array.isArray(x.recibos)?x.recibos:[],sinRecOk:Array.isArray(x.sinRecOk)?x.sinRecOk:[],exento:x.exento===true,psico:x.psico===true,beca:x.beca==="si"||x.beca==="no"?x.beca:"",altaApp:x.altaApp&&x.altaApp.t?{t:String(x.altaApp.t),por:String(x.altaApp.por||"")}:null,argosOk:x.argosOk&&x.argosOk.t?{t:String(x.argosOk.t),por:String(x.argosOk.por||"")}:null,cuadreOk:x.cuadreOk&&typeof x.cuadreOk==="object"&&!Array.isArray(x.cuadreOk)?x.cuadreOk:{},cuentas:Array.isArray(x.cuentas)?x.cuentas:[],pendRec:+x.pendRec||0,foto:x.foto&&idOk(x.foto.id)?{id:x.foto.id}:null,trasHechos:Array.isArray(x.trasHechos)?x.trasHechos:[],puntuales:Array.isArray(x.puntuales)?x.puntuales:[],confOk:Array.isArray(x.confOk)?x.confOk:[],avisosHorario:Array.isArray(x.avisosHorario)?x.avisosHorario:[],antiguo:x.antiguo||"",msgResp:x.msgResp&&typeof x.msgResp==="object"?x.msgResp:{},baja:x.baja||"",bajaCerrada:x.bajaCerrada||"",bloqueado:x.bloqueado&&x.bloqueado.hasta?{t:String(x.bloqueado.t||""),hasta:String(x.bloqueado.hasta)}:null,telefonos:Array.isArray(x.telefonos)?x.telefonos:[],telRel:x.telRel&&typeof x.telRel==="object"?x.telRel:{},pagador:x.pagador&&x.pagador.tel?x.pagador:null,asist:x.asist&&typeof x.asist==="object"?x.asist:{},petResp:x.petResp&&typeof x.petResp==="object"?x.petResp:{},inscripciones:Array.isArray(x.inscripciones)?x.inscripciones.filter(r=>r&&r.fecha):[],nivel:NIVELES.includes(x.nivel)?x.nivel:"",sueltas:x.sueltas&&typeof x.sueltas==="object"?{profes:Array.isArray(x.sueltas.profes)?x.sueltas.profes:[],precio:x.sueltas.precio!=null&&!isNaN(+x.sueltas.precio)?+x.sueltas.precio:null}:null,acc:x.acc&&x.acc.u?{u:String(x.acc.u),c:String(x.acc.c||"")}:null,ent:x.ent===true,env:x.env&&x.env.t?{t:String(x.env.t),por:String(x.env.por||"")}:null,extras:Array.isArray(x.extras)?x.extras.filter(e=>e&&e.id&&e.fecha):[],juntado:Array.isArray(x.juntado)?x.juntado:[],matriculaAvisos:Array.isArray(x.matriculaAvisos)?x.matriculaAvisos:[],cuadreRev:x.cuadreRev&&typeof x.cuadreRev==="object"?x.cuadreRev:{},addProf:Array.isArray(x.addProf)?x.addProf:[],cuad:x.cuad?1:0,ajMes:x.ajMes&&typeof x.ajMes==="object"?x.ajMes:{},/* 10/12/2026: faltaban y se perdían al recargar: el «Ya reclamado» de Cobros pendientes (waRec), el historial de horarios (clasesHist, clasesBaja) y deCita */waRec:x.waRec&&typeof x.waRec==="object"&&!Array.isArray(x.waRec)?x.waRec:{},clasesHist:Array.isArray(x.clasesHist)?x.clasesHist:[],clasesBaja:Array.isArray(x.clasesBaja)?x.clasesBaja:[],deCita:x.deCita===true,...(x.matriz&&Array.isArray(x.matriz.l)?{matriz:{l:x.matriz.l.filter(l=>l&&typeof l.curso==="string"),t:String(x.matriz.t||""),por:String(x.matriz.por||"")}}:{})});
 function pintarDatos(snap){
   if(!S.ready){S.ready=true}
   const ae=document.activeElement, keep=ae&&ae.id&&ae.matches("input,select,textarea")?ae.id:null;
@@ -5494,7 +5494,7 @@ function onLink(){
   if(S.esDir)arrancarDireccion(db);else arrancarCuenta(db,user);
 })();
 </script>
-<script src="gestion.js?v=06dic-v249"></script>
+<script src="gestion.js?v=10dic-v250"></script>
 
 
 </body></html>

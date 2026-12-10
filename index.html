@@ -398,7 +398,7 @@ details.fh{display:block}details.fh summary{cursor:pointer}
 </main>
 <div id="layer"></div>
 <script>window.__fbListo=new Promise(r=>{window.__fbResolver=r});window.__preListo=new Promise(r=>{window.__preResolver=r})</script>
-<script type="module" src="fb.js?v=10dic-v250"></script>
+<script type="module" src="fb.js?v=10dic-v253"></script>
 <script>
 const DIAS=["Lunes","Martes","Miércoles","Jueves","Viernes"];
 const HORAS=["10-11","11-12","3-4","4-5","5-6","6-7","7-8","8-9","9-10"];
@@ -977,7 +977,12 @@ async function pasarQuita(id,a,t,p){
   const r={clases,trasHechos:[...(a.trasHechos||[]),t.tid],...(i>=0?{addProf:[...(a.addProf||[]),{tid:t.tid,t:nowISO(),profe:p,clase:t.de,nota:t.nota||"",tipo:"quita"}]}:{})};
   if(await save(id,r)){Object.assign(a,r);return true}return false;
 }
-let exAutoOn=false;
+let exAutoOn=false,exDesOn=false;
+/* 10/12/2026: las que la app dio por cobradas automáticamente y con el reparto nuevo no están cubiertas vuelven a «Por cobrar» */
+async function exAutoDesmarcar(l){if(exDesOn||S.role!=="dir"||esMos()||S.pv)return;exDesOn=true;let n=0;
+  try{const por=new Map();for(const x of l){if(!por.has(x.id))por.set(x.id,{a:x.a,ids:new Set()});por.get(x.id).ids.add(x.e.id)}
+    for(const [id,{a,ids}] of por){const extras=(a.extras||[]).map(x=>{if(!x||!ids.has(x.id)||!(x.cobro&&x.cobro.auto))return x;const {cobro,...r}=x;return r});if(await save(id,{extras})){a.extras=extras;n+=ids.size}}}
+  finally{exDesOn=false}if(n){toast(`${n} hora${n===1?"":"s"} extra vuelve${n===1?"":"n"} a «Por cobrar»: no las cubren los recibos de Argos`);render()}}
 async function exAutoMarcar(l){if(exAutoOn||S.role!=="dir"||esMos()||S.pv)return;exAutoOn=true;let n=0;
   try{for(const {id,a,e} of l){const extras=(a.extras||[]).map(x=>x&&x.id===e.id&&!x.cobro?{...x,cobro:{t:nowISO(),por:"Argos (automático)",auto:true}}:x);if(await save(id,{extras})){a.extras=extras;n++}}}
   finally{exAutoOn=false}if(n){toast(n===1?"1 hora extra ya cobrada en Argos: quitada de «por cobrar»":n+" horas extra ya cobradas en Argos: quitadas de «por cobrar»");refrescar()}}
@@ -988,13 +993,35 @@ async function pasarExtra(id,a,e,p){
 /* 10/11/2026: ¿la hora extra ya está cobrada en Argos? (al subir el listado de recibos, el aviso «por cobrar» se quita solo)
    - hay un recibo de Argos de ese mes por el importe de la hora extra (recibo aparte), o con «extra/suelta» en el concepto; o
    - lo de Argos de ese mes llega a la mensualidad de su tarifa + las horas extra de ese mes (se le sumó al recibo). */
-function exCobradaArgos(a,e){const imp=tarifaDe(a,e),mes=String(e.fecha||"").slice(0,7);if(!mes)return false;
-  const rs=(a.recibos||[]).filter(r=>r&&r.origen==="argos"&&String(r.emitido||"").startsWith(mes)&&r.importe!=null);if(!rs.length)return false;
-  if(rs.some(r=>/EXTRA|SUELTA|HORA ADICIONAL|CLASE ADICIONAL/i.test(String(r.concepto||"")+" "+String(r.curso||""))))return true;
-  if(imp!=null&&rs.some(r=>Math.abs(+r.importe-imp)<0.005&&String(r.emitido).slice(0,10)>=String(e.fecha).slice(0,10)))return true;
-  if(typeof calcMatriz!=="function"||typeof tfMapa!=="function")return false;const M=calcMatriz(a,tfMapa());if(!M.l.length||M.falta)return false;
-  const exMes=(a.extras||[]).filter(x=>x&&!x.anulada&&!(x.cobro&&x.cobro.no)&&String(x.fecha).startsWith(mes)).reduce((s,x)=>{const v=tarifaDe(a,x);return s+(v==null?NaN:v)},0);
-  if(isNaN(exMes))return false;return rs.reduce((s,r)=>s+(+r.importe||0),0)>=M.total+exMes-0.01}
+/* 10/12/2026 (titular, Martina Ponce Rodríguez: 5 horas extra de noviembre «cobradas» y en Argos solo un recibo de 16 € = 2 horas):
+   antes, un mismo recibo podía cubrir varias horas extra y la regla del total daba por cobradas todas. Ahora se reparte: lo que Argos
+   cobró ese mes por encima de su mensualidad (o los recibos aparte de horas extra) cubre las horas extra de ese mes por orden de fecha,
+   hasta donde llega el dinero. Las que no llegan, «Por cobrar». */
+function exCubiertasMes(a,mes){const k="_exc|"+mes;if(a[k]&&a[k].v===a.recibos&&a[k].x===a.extras)return a[k].s;const S2=new Set();
+  try{const rs=(a.recibos||[]).filter(r=>r&&r.origen==="argos"&&r.estado!=="anulado"&&String(r.emitido||"").startsWith(mes)&&r.importe!=null);
+    const ex=(a.extras||[]).filter(x=>x&&!x.anulada&&!(x.cobro&&(x.cobro.no||x.cobro.recibo))&&String(x.fecha||"").startsWith(mes)).sort((p,q)=>String(p.fecha).localeCompare(String(q.fecha)));
+    if(rs.length&&ex.length){const precios=new Set(ex.map(x=>tarifaDe(a,x)).filter(v=>v!=null).map(v=>(+v).toFixed(2)));
+      const esEx=r=>/EXTRA|SUELTA|HORA ADICIONAL|CLASE ADICIONAL/i.test(String(r.concepto||"")+" "+String(r.curso||""))||precios.has((+r.importe).toFixed(2));
+      const tot=rs.reduce((x,r)=>x+(+r.importe||0),0);let base=null;
+      try{if(typeof calcMatriz==="function"&&typeof tfMapa==="function"){const M=calcMatriz(a,tfMapa());if(M.l.length&&!M.falta)base=M.total+(((typeof ajDe==="function"&&ajDe(a,mes))||{}).imp||0)}}catch(_){}
+      if(base==null)base=rs.filter(r=>!esEx(r)).reduce((x,r)=>x+(+r.importe||0),0);
+      let bud=tot-base;const cub=[...rs.filter(esEx),...[...rs].filter(r=>!esEx(r)).sort((p,q)=>String(q.emitido).localeCompare(String(p.emitido)))].map(r=>({r,q:esEx(r)?+r.importe||0:Infinity}));
+      for(const x of ex){const v=tarifaDe(a,x);if(v==null||bud<v-0.01)break;bud-=v;S2.add(x.id);const c=cub.find(c=>c.q>=v-0.01)||cub[cub.length-1];if(c){if(c.q!==Infinity)c.q-=v;S2.rec=S2.rec||{};S2.rec[x.id]=c.r}}}}catch(_){}
+  try{Object.defineProperty(a,k,{value:{v:a.recibos,x:a.extras,s:S2},enumerable:false,configurable:true,writable:true})}catch(_){}return S2}
+/* 10/12/2026 (titular): en cada hora extra, cuándo, cómo y quién la cobró, o en qué recibo está; con enlace al cobro de la Caja */
+function reciboCobroInfo(a,r){if(!r)return "";const n=esc(r.numero||"recibo");
+  let caja=null;try{if(typeof GC!=="undefined"){if(typeof cajaEscuchar==="function")cajaEscuchar();caja=(r.caja&&r.caja.id&&GC.docs.find(d=>d.id===r.caja.id))||GC.docs.find(d=>d&&d.tipo==="cobro"&&!d.anulado&&(d.recibos||[]).some(x=>x&&(x.id&&x.id===r.id||x.numero&&x.numero===r.numero)))||null}}catch(_){}
+  const lk=caja?` <a href="#" data-act="vercaja" data-c="${esc(caja.id)}" data-d="${esc(caja.dia||"")}">ver el cobro en Caja</a>`:"";
+  if(r.estado==="anulado")return `${n} · anulado`;
+  if(r.estado==="pagado")return `${n} · pagado${r.pagado?" el "+fmtFecha(String(r.pagado).slice(0,10)):""}${r.forma?" · "+esc(r.forma):""}${r.caja&&r.caja.por?" · cobró "+esc(r.caja.por):r.cajaArgos?" · caja de Argos"+(r.cajaArgos.h?" a las "+esc(r.cajaArgos.h):""):""}${lk}`;
+  if(caja)return `${n} · cobrado en Caja el ${fmtFecha(caja.dia)}${caja.hora?" a las "+esc(caja.hora):""} · ${esc(typeof formaTxt==="function"?formaTxt(caja.forma):caja.forma||"")}${caja.quien?" · cobró "+esc(caja.quien):""}${lk}`;
+  return `${n} · pendiente de pago`}
+function exCobroInfo(a,e){if(!e||!e.cobro||e.cobro.no)return "";
+  if(e.cobro.recibo)return reciboCobroInfo(a,(a.recibos||[]).find(r=>r&&r.numero===e.cobro.recibo)||{numero:e.cobro.recibo,estado:"pendiente"});
+  const mes=String(e.fecha||"").slice(0,7),S2=exCubiertasMes(a,mes),r=S2.rec&&S2.rec[e.id];
+  if(r)return reciboCobroInfo(a,r);
+  return e.cobro.auto?"":`marcada el ${fmtFecha(String(e.cobro.t||"").slice(0,10))}${e.cobro.por?" por "+esc(e.cobro.por):""}`}
+function exCobradaArgos(a,e){const mes=String(e&&e.fecha||"").slice(0,7);if(!mes||!e.id)return false;return exCubiertasMes(a,mes).has(e.id)}
 /* Recibos (dirección): horas extra por cobrar, clases añadidas por profesoras, peticiones sin alumno y tarifa */
 function cobroTxt(a,e,imp){
   const mes=String(e.fecha).slice(0,7),rs=(a.recibos||[]).filter(r=>String(r.emitido).startsWith(mes)),pen=rs.find(r=>r.estado!=="pagado"),m=+mes.slice(5,7)-1;
@@ -1096,8 +1123,9 @@ function vPilotoHX(){if(!cajaPrueba())return "";const P=pilotoHX(),nom=id=>{cons
 async function guardarPilotoHX(P){const d={...(S.recCfg||{}),pilotoHX:P};try{await S.db.doc("config/recibos").set(d);S.recCfg=d;render();recibosHX()}catch(_){toast("No se ha podido guardar")}}
 function vExtrasDir(){
   if(S.role!=="dir"||esMos())return "";const out=[];
-  const ex=[],ap=[],auto=[];for(const [id,a] of sortedAlumnos()){for(const e of a.extras||[])if(e&&!e.anulada&&!e.cobro&&!hxActivo(id,e)){if(exCobradaArgos(a,e))auto.push({id,a,e});else ex.push({id,a,e})}for(const x of a.addProf||[])if(x&&!x.ok)ap.push({id,a,x})}
+  const ex=[],ap=[],auto=[];for(const [id,a] of sortedAlumnos()){for(const e of a.extras||[])if(e&&!e.anulada&&!e.cobro&&!hxActivo(id,e)){if(!e.noAuto&&exCobradaArgos(a,e))auto.push({id,a,e});else ex.push({id,a,e})}for(const x of a.addProf||[])if(x&&!x.ok)ap.push({id,a,x})}
   if(auto.length)setTimeout(()=>exAutoMarcar(auto),0);
+  {const des=[];for(const [id,a] of sortedAlumnos())for(const e of a.extras||[])if(e&&!e.anulada&&e.cobro&&e.cobro.auto&&!exCobradaArgos(a,e))des.push({id,a,e});if(des.length)setTimeout(()=>exAutoDesmarcar(des),0)}
   if(ex.length)out.push(`<details class="aviso pend fh" style="display:block" open><summary><b>${ex.length} hora${ex.length===1?"":"s"} extra por cobrar.</b> Clases de un día que han apuntado las profesoras, recepción o dirección. Cóbralas en Argos y pulsa «Hecho».</summary>
     <div class="fhl">${ex.sort((u,v)=>String(u.e.fecha).localeCompare(String(v.e.fecha))).map(({id,a,e})=>{const imp=tarifaDe(a,e);return `<div class="row" style="flex-wrap:wrap"><a href="#" class="grow" data-act="ir" data-id="${esc(id)}" style="color:inherit;text-decoration:none"><b>${esc(titulo(a.nombre))}</b> · ${esc(extraTxt(e))} · ${esc(nivelDe(a)||"sin nivel")}, ${extraInd(e)?"individual":"grupo"}</a><span class="note">${cobroTxt(a,e,imp)}${e.nota?` «${esc(e.nota)}»`:""}</span>
       <button class="btn small primary" data-act="excobro" data-id="${esc(id)}" data-e="${esc(e.id)}" data-v="si">Hecho</button><button class="btn small" data-act="excobro" data-id="${esc(id)}" data-e="${esc(e.id)}" data-v="no" title="No se le cobra (cortesía, recuperación…)">No se cobra</button></div>`}).join("")}</div></details>`);
@@ -1120,8 +1148,8 @@ function vExtrasFicha(id,a){
   const l=S.role==="profe"?extrasDe(a).filter(e=>e.profe===S.myProfe):((a.extras)||[]).filter(e=>e&&e.id);
   const ap=S.role==="dir"&&!esMos()?(a.addProf||[]).filter(x=>x&&!x.ok):[];
   if(!l.length&&!ap.length)return "";
-  const est=e=>e.anulada?`<span class="badge b-off">Anulada</span>`:S.role!=="dir"||esMos()?(e.local?`<span class="badge b-pend">Pendiente de pasar</span>`:""):e.cobro?(e.cobro.no?`<span class="badge b-off">No se cobra</span>`:e.cobro.recibo?`<span class="badge b-pend">Recibo ${esc(e.cobro.recibo)}</span>`:`<span class="badge b-si">Cobrada</span>`):`<span class="badge b-pend">Por cobrar${tarifaDe(a,e)!=null?" · "+eur(tarifaDe(a,e)):""}</span>`;
-  return `<div><b style="font-size:14px">Horas extra</b>${[...l].sort((x,y)=>String(y.fecha).localeCompare(String(x.fecha))).slice(0,20).map(e=>`<div class="row"><span class="grow">${esc(extraTxt(e))}${e.nota?` <span class="note">«${esc(e.nota)}»</span>`:""}</span><span class="note">${esc(e.por||"")}</span>${est(e)}${S.role==="profe"&&e.profe===S.myProfe&&!e.cobro&&String(e.fecha)>=todayISO()?`<button class="btn small" data-act="pxanular" data-id="${esc(id)}" data-e="${esc(e.id)}">Anular</button>`:""}${S.role==="dir"&&!S.ro&&!e.anulada&&!e.cobro?`<button class="btn small" data-act="exanular" data-id="${esc(id)}" data-e="${esc(e.id)}">Anular</button>`:""}</div>`).join("")}
+  const est=e=>e.anulada?`<span class="badge b-off">Anulada</span>`:S.role!=="dir"||esMos()?(e.local?`<span class="badge b-pend">Pendiente de pasar</span>`:""):e.cobro?(e.cobro.no?`<span class="badge b-off">No se cobra</span>`:e.cobro.recibo?`<span class="badge b-pend">Recibo ${esc(e.cobro.recibo)}</span>`:e.cobro.auto?`<span class="badge b-si" title="La app vio en los recibos de Argos de ese mes un importe que la cubre (o «extra» en el concepto). Puede estar sumada a un recibo aún pendiente.">En recibo de Argos (automático)</span>`:`<span class="badge b-si" title="Marcada a mano el ${esc(fmtFecha(String(e.cobro.t||"").slice(0,10)))}${e.cobro.por?" por "+esc(e.cobro.por):""}">Pasada a Argos${e.cobro.por?" · "+esc(e.cobro.por):""}</span>`):`<span class="badge b-pend">Por cobrar${tarifaDe(a,e)!=null?" · "+eur(tarifaDe(a,e)):""}</span>`;
+  return `<div><b style="font-size:14px">Horas extra</b>${[...l].sort((x,y)=>String(y.fecha).localeCompare(String(x.fecha))).slice(0,20).map(e=>`<div class="row"><span class="grow">${esc(extraTxt(e))}${e.nota?` <span class="note">«${esc(e.nota)}»</span>`:""}</span><span class="note">${esc(e.por||"")}</span>${est(e)}${S.role==="dir"&&!esMos()&&e.cobro&&!e.anulada?(()=>{const t=exCobroInfo(a,e);return t?`<span class="note" style="flex-basis:100%;text-align:right">${t}</span>`:""})():""}${S.role==="profe"&&e.profe===S.myProfe&&!e.cobro&&String(e.fecha)>=todayISO()?`<button class="btn small" data-act="pxanular" data-id="${esc(id)}" data-e="${esc(e.id)}">Anular</button>`:""}${S.role==="dir"&&!S.ro&&!e.anulada&&!e.cobro?`<button class="btn small" data-act="exanular" data-id="${esc(id)}" data-e="${esc(e.id)}">Anular</button>`:""}${S.role==="dir"&&!esMos()&&!S.ro&&!e.anulada&&e.cobro&&!e.cobro.recibo&&!e.cobro.no?`<button class="btn small" data-act="exnocob" data-id="${esc(id)}" data-e="${esc(e.id)}" title="Vuelve a «Por cobrar»">No está cobrada</button>`:""}</div>`).join("")}
     ${ap.length?`<p class="note" style="margin:6px 0 0;color:var(--warn)">${ap.map(x=>`Clase ${x.tipo==="quita"?"quitada":"añadida"} por ${esc(x.profe)} el ${fmtFecha(String(x.t).slice(0,10))} (${esc(x.clase.dia.toLowerCase())} ${x.clase.ini||HSHORT[x.clase.hora]||""}): revisa el recibo.`).join(" ")}</p>`:""}</div>`;
 }
 /* Alumno: horas extra que ha tenido o tiene apuntadas */
@@ -1265,7 +1293,7 @@ function idPorNombre(n){n=n.replace(/\s+/g," ").trim().toUpperCase();for(const [
 
 
 /* ---------- vistas ---------- */
-const APP_VER="10dic-v250";
+const APP_VER="10dic-v253";
 /* Desplegables (<details>): la app vuelve a dibujar la pantalla cada vez que llegan datos, y se cerraban solos. Se recuerda lo que
    la usuaria abre o cierra (por el texto del título, sin números) y se respeta al volver a dibujar (08/11/2026). */
 const DET={};const detKey=d=>{const sm=d.querySelector("summary");return sm?sm.textContent.replace(/[\d.,€]+/g,"").replace(/\s+/g," ").trim().slice(0,60):""};
@@ -4758,6 +4786,10 @@ document.addEventListener("click",async e=>{
     if(t0&&t0.tipo==="quitar"&&t0.tok){const al=alumnoPorToken(t0.tok);if(al&&(al.a.trasHechos||[]).includes(t0.tid)){al.a.clases=sinRepetidas([...al.a.clases,{...t0.de}]);al.a.trasHechos=al.a.trasHechos.filter(z=>z!==t0.tid)}}
     trasLocales();CONFC.l=null;SESC.al=null;
     rebuildOv();render();toast("Anulado")}
+  else if(act==="vercaja"&&S.role==="dir"&&typeof GC!=="undefined"){e.preventDefault();const c=GC.docs.find(d=>d.id===t.dataset.c);if(!c)return;GC.dia=t.dataset.d||c.dia||"";GC.ultimo=c;GC.tel=null;GC.rel=null;GC.al=null;S.view="caja";render();scrollTo(0,0)}
+  else if(act==="exnocob"&&a&&S.role==="dir"&&!esMos()){if(!t.dataset.ok){t.dataset.ok="1";t.textContent="¿Volver a «Por cobrar»?";return}
+    /* 10/12/2026: vuelve a «Por cobrar» y no se vuelve a marcar sola (noAuto) */
+    const extras=(a.extras||[]).map(e=>{if(!e||e.id!==t.dataset.e)return e;const {cobro,...r}=e;return {...r,noAuto:true}});t.disabled=true;if(await save(id,{extras})){a.extras=extras;render()}else t.disabled=false}
   else if(act==="excobro"&&a&&S.role==="dir"&&!esMos()){const no=t.dataset.v==="no",extras=(a.extras||[]).map(e=>e&&e.id===t.dataset.e?{...e,cobro:{t:nowISO(),por:quienSoy(),...(no?{no:true}:{})}}:e);t.disabled=true;
     if(await save(id,{extras})){a.extras=extras;render();toast(no?"Hora extra marcada como no cobrada":"Hora extra marcada como cobrada")}else t.disabled=false}
   else if(act==="exanular"&&a&&S.role==="dir"){if(!confirm("¿Anular esta hora extra? Desaparece del calendario del alumno y de la profesora."))return;const extras=(a.extras||[]).map(e=>e&&e.id===t.dataset.e?{...e,anulada:{t:nowISO(),por:quienSoy()}}:e);
@@ -5494,7 +5526,7 @@ function onLink(){
   if(S.esDir)arrancarDireccion(db);else arrancarCuenta(db,user);
 })();
 </script>
-<script src="gestion.js?v=10dic-v250"></script>
+<script src="gestion.js?v=10dic-v253"></script>
 
 
 </body></html>

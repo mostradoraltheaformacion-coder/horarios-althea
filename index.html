@@ -398,7 +398,7 @@ details.fh{display:block}details.fh summary{cursor:pointer}
 </main>
 <div id="layer"></div>
 <script>window.__fbListo=new Promise(r=>{window.__fbResolver=r});window.__preListo=new Promise(r=>{window.__preResolver=r})</script>
-<script type="module" src="fb.js?v=10dic-v253"></script>
+<script type="module" src="fb.js?v=10dic-v255"></script>
 <script>
 const DIAS=["Lunes","Martes","Miércoles","Jueves","Viernes"];
 const HORAS=["10-11","11-12","3-4","4-5","5-6","6-7","7-8","8-9","9-10"];
@@ -1016,6 +1016,11 @@ function reciboCobroInfo(a,r){if(!r)return "";const n=esc(r.numero||"recibo");
   if(r.estado==="pagado")return `${n} · pagado${r.pagado?" el "+fmtFecha(String(r.pagado).slice(0,10)):""}${r.forma?" · "+esc(r.forma):""}${r.caja&&r.caja.por?" · cobró "+esc(r.caja.por):r.cajaArgos?" · caja de Argos"+(r.cajaArgos.h?" a las "+esc(r.cajaArgos.h):""):""}${lk}`;
   if(caja)return `${n} · cobrado en Caja el ${fmtFecha(caja.dia)}${caja.hora?" a las "+esc(caja.hora):""} · ${esc(typeof formaTxt==="function"?formaTxt(caja.forma):caja.forma||"")}${caja.quien?" · cobró "+esc(caja.quien):""}${lk}`;
   return `${n} · pendiente de pago`}
+/* 10/12/2026 (titular): colores: verde solo si está pagada de verdad (su recibo pagado o cobrada en Caja); pendiente, en rojo */
+function exReciboDe(a,e){if(!e||!e.cobro||e.cobro.no)return null;if(e.cobro.recibo)return (a.recibos||[]).find(r=>r&&r.numero===e.cobro.recibo)||{numero:e.cobro.recibo,estado:"pendiente"};
+  const S2=exCubiertasMes(a,String(e.fecha||"").slice(0,7));return (S2.rec&&S2.rec[e.id])||null}
+function reciboPagado(a,r){if(!r)return false;if(r.estado==="pagado")return true;
+  try{if(typeof GC!=="undefined"){if(typeof cajaEscuchar==="function")cajaEscuchar();return GC.docs.some(d=>d&&d.tipo==="cobro"&&!d.anulado&&(d.recibos||[]).some(x=>x&&(x.id&&x.id===r.id||x.numero&&x.numero===r.numero)))}}catch(_){}return false}
 function exCobroInfo(a,e){if(!e||!e.cobro||e.cobro.no)return "";
   if(e.cobro.recibo)return reciboCobroInfo(a,(a.recibos||[]).find(r=>r&&r.numero===e.cobro.recibo)||{numero:e.cobro.recibo,estado:"pendiente"});
   const mes=String(e.fecha||"").slice(0,7),S2=exCubiertasMes(a,mes),r=S2.rec&&S2.rec[e.id];
@@ -1055,7 +1060,10 @@ function porClaseDe(a){const P=pilotoHX();for(const [id,v] of Object.entries(P.p
    «clase suelta»). Al cargar el listado de Argos, ese recibo se junta con el de la app (no sale dos veces) y, al cargar la caja
    de Argos, el de la app queda pagado. */
 const SUE_FIJA_DESDE="2026-11-23";
-const hxActivo=(id,e)=>{const al=S.alumnos.get(id);if(al&&al.sueltas)return true;if(!cajaPrueba())return true;const P=pilotoHX();return P.alumnos.includes(id)&&P.profes.includes(e.profe)};
+/* 10/12/2026 (titular): desde hoy, en diciembre, todas las horas extra crean su recibo en la app (o se suman al HX pendiente), como en enero.
+   Las de antes siguen como estaban (Argos o recibo de enero). Cuando se hace en Argos, se apunta en el HX «Pasar a Argos» con su número. */
+const HX_TODOS_DESDE="2026-12-10";
+const hxActivo=(id,e)=>{const al=S.alumnos.get(id);if(al&&al.sueltas)return true;if(!cajaPrueba())return true;if(e&&String(e.fecha||"")>=HX_TODOS_DESDE)return true;const P=pilotoHX();return P.alumnos.includes(id)&&P.profes.includes(e.profe)};
 let hxCorriendo=false;
 /* 14/11/2026 (titular): si el alumno ya tiene un recibo de la app (HX) pendiente, la nueva clase suelta u hora extra se añade a ese
    recibo como una línea más (fecha, hora y profesora), en vez de hacer otro recibo. r.lineas = [{txt, imp, extra?, clase?}];
@@ -1148,7 +1156,12 @@ function vExtrasFicha(id,a){
   const l=S.role==="profe"?extrasDe(a).filter(e=>e.profe===S.myProfe):((a.extras)||[]).filter(e=>e&&e.id);
   const ap=S.role==="dir"&&!esMos()?(a.addProf||[]).filter(x=>x&&!x.ok):[];
   if(!l.length&&!ap.length)return "";
-  const est=e=>e.anulada?`<span class="badge b-off">Anulada</span>`:S.role!=="dir"||esMos()?(e.local?`<span class="badge b-pend">Pendiente de pasar</span>`:""):e.cobro?(e.cobro.no?`<span class="badge b-off">No se cobra</span>`:e.cobro.recibo?`<span class="badge b-pend">Recibo ${esc(e.cobro.recibo)}</span>`:e.cobro.auto?`<span class="badge b-si" title="La app vio en los recibos de Argos de ese mes un importe que la cubre (o «extra» en el concepto). Puede estar sumada a un recibo aún pendiente.">En recibo de Argos (automático)</span>`:`<span class="badge b-si" title="Marcada a mano el ${esc(fmtFecha(String(e.cobro.t||"").slice(0,10)))}${e.cobro.por?" por "+esc(e.cobro.por):""}">Pasada a Argos${e.cobro.por?" · "+esc(e.cobro.por):""}</span>`):`<span class="badge b-pend">Por cobrar${tarifaDe(a,e)!=null?" · "+eur(tarifaDe(a,e)):""}</span>`;
+  const est=e=>{if(e.anulada)return `<span class="badge b-off">Anulada</span>`;if(S.role!=="dir"||esMos())return e.local?`<span class="badge b-pend">Pendiente de pasar</span>`:"";
+    if(e.cobro&&e.cobro.no)return `<span class="badge b-off">No se cobra</span>`;
+    if(!e.cobro)return `<span class="badge b-no">Por cobrar${tarifaDe(a,e)!=null?" · "+eur(tarifaDe(a,e)):""}</span>`;
+    const r=exReciboDe(a,e);if(r&&reciboPagado(a,r))return `<span class="badge b-si">Pagada</span>`;
+    if(r)return `<span class="badge b-no">En recibo ${esc(r.numero||"")} · sin pagar</span>`;
+    return `<span class="badge b-no" title="Se marcó como pasada a Argos, pero no se encuentra el recibo que la incluye">Pasada a Argos · sin recibo encontrado</span>`};
   return `<div><b style="font-size:14px">Horas extra</b>${[...l].sort((x,y)=>String(y.fecha).localeCompare(String(x.fecha))).slice(0,20).map(e=>`<div class="row"><span class="grow">${esc(extraTxt(e))}${e.nota?` <span class="note">«${esc(e.nota)}»</span>`:""}</span><span class="note">${esc(e.por||"")}</span>${est(e)}${S.role==="dir"&&!esMos()&&e.cobro&&!e.anulada?(()=>{const t=exCobroInfo(a,e);return t?`<span class="note" style="flex-basis:100%;text-align:right">${t}</span>`:""})():""}${S.role==="profe"&&e.profe===S.myProfe&&!e.cobro&&String(e.fecha)>=todayISO()?`<button class="btn small" data-act="pxanular" data-id="${esc(id)}" data-e="${esc(e.id)}">Anular</button>`:""}${S.role==="dir"&&!S.ro&&!e.anulada&&!e.cobro?`<button class="btn small" data-act="exanular" data-id="${esc(id)}" data-e="${esc(e.id)}">Anular</button>`:""}${S.role==="dir"&&!esMos()&&!S.ro&&!e.anulada&&e.cobro&&!e.cobro.recibo&&!e.cobro.no?`<button class="btn small" data-act="exnocob" data-id="${esc(id)}" data-e="${esc(e.id)}" title="Vuelve a «Por cobrar»">No está cobrada</button>`:""}</div>`).join("")}
     ${ap.length?`<p class="note" style="margin:6px 0 0;color:var(--warn)">${ap.map(x=>`Clase ${x.tipo==="quita"?"quitada":"añadida"} por ${esc(x.profe)} el ${fmtFecha(String(x.t).slice(0,10))} (${esc(x.clase.dia.toLowerCase())} ${x.clase.ini||HSHORT[x.clase.hora]||""}): revisa el recibo.`).join(" ")}</p>`:""}</div>`;
 }
@@ -1293,7 +1306,7 @@ function idPorNombre(n){n=n.replace(/\s+/g," ").trim().toUpperCase();for(const [
 
 
 /* ---------- vistas ---------- */
-const APP_VER="10dic-v253";
+const APP_VER="10dic-v255";
 /* Desplegables (<details>): la app vuelve a dibujar la pantalla cada vez que llegan datos, y se cerraban solos. Se recuerda lo que
    la usuaria abre o cierra (por el texto del título, sin números) y se respeta al volver a dibujar (08/11/2026). */
 const DET={};const detKey=d=>{const sm=d.querySelector("summary");return sm?sm.textContent.replace(/[\d.,€]+/g,"").replace(/\s+/g," ").trim().slice(0,60):""};
@@ -1870,7 +1883,7 @@ function reciboArgos(a,r,prev){
     ...(prev&&prev.caja&&prev.caja.id?{caja:prev.caja,...(r.estado!=="pagado"?{estado:"pagado",pagado:prev.pagado||"",forma:prev.forma||""}:{})}:{})};
 }
 /* 22/11/2026: recibo de clase suelta hecho a mano en Argos (otro número, misma fecha e importe) → se junta con el HX de la app */
-const hxDeArgos=(l,r)=>l.findIndex(x=>x&&x.serie==="HX"&&x.origen==="app"&&x.argos===r.numero);
+const hxDeArgos=(l,r)=>l.findIndex(x=>x&&x.serie==="HX"&&x.origen==="app"&&x.argos===r.numero&&!x.argosMano);/* los pasados a mano a Argos quedan anulados y el de Argos entra aparte */
 const hxParaArgos=(a,l,r)=>!a||!a.sueltas||r.estado==="anulado"?-1:l.findIndex(x=>x&&x.serie==="HX"&&x.origen==="app"&&!x.argos&&x.estado!=="anulado"
   &&Math.abs((+x.importe||0)-(+r.importe||0))<0.005&&hxFechaOk(String(x.emitido||"").slice(0,10),r));
 /* 29/11/2026: el recibo de Argos de una clase suelta vale si su fecha es la de la clase (hasta 3 días después) o si se PAGÓ ese día
@@ -4364,7 +4377,7 @@ function vRecibosLectura(a,id){if(!a)return "";const r=[...(a.recibos||[])].filt
     ${r.length?r.slice(0,24).map(fila).join(""):`<p class="note">Sin recibos.</p>`}${r.length>24?`<p class="note">Se muestran los 24 más recientes.</p>`:""}</div>`}
 function vRecibosFicha(id,a){
   const r=[...(a.recibos||[])].sort((x,y)=>String(y.emitido).localeCompare(String(x.emitido)));
-  const filas=r.map(x=>`<div class="row"><span class="note" style="font-variant-numeric:tabular-nums">${fmtFecha(x.emitido)}</span><span class="grow">${esc(x.concepto)}${x.numero?` <span class="note">· ${esc(x.numero)}</span>`:S.role==="dir"&&!S.ro&&!esMos()?` <button class="btn small" data-act="recnum" data-id="${id}" data-r="${esc(x.id)}" title="Poner el número de recibo de Argos">Poner nº</button>`:""}${x.estado==="pagado"&&(x.forma||x.pagado)?` <span class="note">· ${esc(x.forma||"")}${x.pagado?" "+fmtFecha(x.pagado):""}</span>`:""}</span><b style="font-variant-numeric:tabular-nums">${eur(x.importe==null?null:+x.importe)}</b>
+  const filas=r.map(x=>`<div class="row"><span class="note" style="font-variant-numeric:tabular-nums">${fmtFecha(x.emitido)}</span><span class="grow">${esc(x.concepto)}${x.numero?` <span class="note">· ${esc(x.numero)}</span>`:S.role==="dir"&&!S.ro&&!esMos()?` <button class="btn small" data-act="recnum" data-id="${id}" data-r="${esc(x.id)}" title="Poner el número de recibo de Argos">Poner nº</button>`:""}${x.serie==="HX"&&x.origen==="app"?(x.argos?` <span class="note">→ pasado a Argos: <b>${esc(x.argos)}</b></span>`:S.role==="dir"&&!S.ro&&!esMos()&&cajaPrueba()&&x.estado!=="pagado"&&x.estado!=="anulado"?(S.hxArg===x.id?` <input type="text" id="hxarg-num" placeholder="A26/001234" autocapitalize="characters" style="text-transform:uppercase;width:120px"> <button class="btn small primary" data-act="hxargok" data-id="${id}" data-r="${esc(x.id)}">Guardar</button>`:` <button class="btn small" data-act="hxarg" data-id="${id}" data-r="${esc(x.id)}" title="Si lo has hecho o sumado en Argos: apunta su número y este recibo de la app queda anulado">Pasar a Argos</button>`):""):""}${x.estado==="pagado"&&(x.forma||x.pagado)?` <span class="note">· ${esc(x.forma||"")}${x.pagado?" "+fmtFecha(x.pagado):""}</span>`:""}</span><b style="font-variant-numeric:tabular-nums">${eur(x.importe==null?null:+x.importe)}</b>
     <span class="seg"><button class="si ${x.estado==="pagado"?"on":""}" data-act="recest" data-id="${id}" data-r="${esc(x.id)}" data-v="pagado">Pagado</button><button class="pendiente ${x.estado!=="pagado"?"on":""}" data-act="recest" data-id="${id}" data-r="${esc(x.id)}" data-v="pendiente">Pendiente</button></span>
     <button class="btn small" data-act="recdel" data-id="${id}" data-r="${esc(x.id)}" aria-label="Borrar recibo" title="Borrar recibo">×</button></div>`).join("");
   return `<div>${a.baja?`<div class="aviso pend" style="margin-bottom:8px"><span>Dado de baja el ${fmtFecha(a.baja)}. ${a.bajaCerrada?`Acceso cerrado el ${fmtFecha(a.bajaCerrada)}.`:pendTodos(a)?`Conserva el acceso hasta pagar ${pendTodos(a)} recibo${pendTodos(a)===1?"":"s"}.`:"Se le quitará el acceso en breve."}</span></div>`:""}<b style="font-size:14px">Recibos</b> <span class="note">el alumno los ve en su perfil${(a.telefonos||[]).length?` · tel. ${esc(a.telefonos.join(", "))}`:""}</span>${filas||`<p class="note" style="margin:4px 0">Sin recibos todavía.</p>`}
@@ -4786,6 +4799,13 @@ document.addEventListener("click",async e=>{
     if(t0&&t0.tipo==="quitar"&&t0.tok){const al=alumnoPorToken(t0.tok);if(al&&(al.a.trasHechos||[]).includes(t0.tid)){al.a.clases=sinRepetidas([...al.a.clases,{...t0.de}]);al.a.trasHechos=al.a.trasHechos.filter(z=>z!==t0.tid)}}
     trasLocales();CONFC.l=null;SESC.al=null;
     rebuildOv();render();toast("Anulado")}
+  else if(act==="hxarg"&&a&&S.role==="dir"&&!esMos()){S.hxArg=t.dataset.r;render();setTimeout(()=>{const i=document.getElementById("hxarg-num");if(i)i.focus()},0)}
+  else if(act==="hxargok"&&a&&S.role==="dir"&&!esMos()){const num=String((document.getElementById("hxarg-num")||{}).value||"").toUpperCase().replace(/\s+/g,"");
+    if(!/^[A-Z]+\d*\/?\d+$/.test(num)){toast("Pon el número del recibo de Argos (por ejemplo A26/001234)");return}
+    const r=(a.recibos||[]).find(x=>x&&x.id===t.dataset.r);if(!r)return;const exIds=new Set(hxLineas(r).map(l=>l&&l.extra).filter(Boolean));
+    const recibos=(a.recibos||[]).map(x=>x===r?{...x,estado:"anulado",argos:num,argosMano:true,nota:`pasado a Argos: ${num}`,argosT:nowISO(),argosPor:quienSoy()}:x);
+    const extras=exIds.size?(a.extras||[]).map(e=>e&&exIds.has(e.id)?{...e,cobro:{recibo:num,t:nowISO(),por:quienSoy()}}:e):null;
+    t.disabled=true;if(await save(id,{recibos,...(extras?{extras}:{})})){a.recibos=recibos;if(extras)a.extras=extras;S.hxArg=null;toast(`${r.numero} pasado a Argos como ${num}`);render()}else t.disabled=false}
   else if(act==="vercaja"&&S.role==="dir"&&typeof GC!=="undefined"){e.preventDefault();const c=GC.docs.find(d=>d.id===t.dataset.c);if(!c)return;GC.dia=t.dataset.d||c.dia||"";GC.ultimo=c;GC.tel=null;GC.rel=null;GC.al=null;S.view="caja";render();scrollTo(0,0)}
   else if(act==="exnocob"&&a&&S.role==="dir"&&!esMos()){if(!t.dataset.ok){t.dataset.ok="1";t.textContent="¿Volver a «Por cobrar»?";return}
     /* 10/12/2026: vuelve a «Por cobrar» y no se vuelve a marcar sola (noAuto) */
@@ -5526,7 +5546,7 @@ function onLink(){
   if(S.esDir)arrancarDireccion(db);else arrancarCuenta(db,user);
 })();
 </script>
-<script src="gestion.js?v=10dic-v253"></script>
+<script src="gestion.js?v=10dic-v255"></script>
 
 
 </body></html>

@@ -398,7 +398,7 @@ details.fh{display:block}details.fh summary{cursor:pointer}
 </main>
 <div id="layer"></div>
 <script>window.__fbListo=new Promise(r=>{window.__fbResolver=r});window.__preListo=new Promise(r=>{window.__preResolver=r})</script>
-<script type="module" src="fb.js?v=12dic-v259"></script>
+<script type="module" src="fb.js?v=12dic-v261"></script>
 <script>
 const DIAS=["Lunes","Martes","Miércoles","Jueves","Viernes"];
 const HORAS=["10-11","11-12","3-4","4-5","5-6","6-7","7-8","8-9","9-10"];
@@ -1306,7 +1306,7 @@ function idPorNombre(n){n=n.replace(/\s+/g," ").trim().toUpperCase();for(const [
 
 
 /* ---------- vistas ---------- */
-const APP_VER="12dic-v259";
+const APP_VER="12dic-v261";
 /* Desplegables (<details>): la app vuelve a dibujar la pantalla cada vez que llegan datos, y se cerraban solos. Se recuerda lo que
    la usuaria abre o cierra (por el texto del título, sin números) y se respeta al volver a dibujar (08/11/2026). */
 const DET={};const detKey=d=>{const sm=d.querySelector("summary");return sm?sm.textContent.replace(/[\d.,€]+/g,"").replace(/\s+/g," ").trim().slice(0,60):""};
@@ -4421,6 +4421,8 @@ function imprimirRecibos(a,aid){if(!a)return;const E=typeof faEmisor==="function
     ${rs.map(blk).join("")||"<p>Sin recibos.</p>"}
   <script>(function(){var secs=[].slice.call(document.querySelectorAll(".rec"));function sync(){secs.forEach(function(s){var c=s.querySelector("input");s.classList.toggle("noimp",!c.checked)})}
     document.addEventListener("change",function(ev){if(ev.target.matches(".sel input"))sync();if(ev.target.id==="watel"){var t2=document.getElementById("watel2");if(t2)t2.style.display=ev.target.value?"none":""}});
+    /* 12/12/2026: al abrir, marcados solo los pendientes; si está al día, solo el más reciente (antes, todos: 10 tickets de golpe) */
+    (function(){var p=secs.filter(function(s){return s.classList.contains("pend")});secs.forEach(function(s,i){s.querySelector("input").checked=p.length?s.classList.contains("pend"):i===0})})();
     document.querySelector(".barra").addEventListener("click",function(ev){var f=ev.target.getAttribute&&ev.target.getAttribute("data-f");if(!f)return;
       if(f==="mtk"||f==="mfo"){document.body.classList.toggle("mtk",f==="mtk");var st=document.getElementById("pg");st.textContent=f==="mtk"?"@media print{@page{margin:0}}":"";[].forEach.call(document.querySelectorAll(".fmt"),function(b){b.style.fontWeight=b.getAttribute("data-f")===f?"700":"400"});return}
       if(f==="imp"){sync();window.print();return}
@@ -4432,12 +4434,12 @@ function imprimirRecibos(a,aid){if(!a)return;const E=typeof faEmisor==="function
           (pend>0.004?"\\n\\nPendiente de pago: "+pend.toFixed(2).replace(".",",")+" €. Puedes pagarlo en recepción (tarjeta, Bizum o efectivo). Gracias.":"\\n\\nGracias.");
         var chat="https://wa.me/34"+tel,box=document.getElementById("wapaso"),tt=tel.replace(/(\\d{3})(\\d{3})(\\d{3})/,"$1 $2 $3");
         var pinta=function(ok){box.style.display="block";box.innerHTML=(ok?"<b>✓ Imagen de "+(m.length===1?"el ticket":"los tickets")+" copiada.</b> ":"<b>No se ha podido copiar la imagen.</b> ")+
-          "1) Pulsa <a href='"+chat+"' target='_blank' rel='noopener' style='font-weight:700;color:#1f8f4e'>Abrir chat de WhatsApp ("+tt+")</a>. 2) "+(ok?"Pega la imagen (Ctrl+V; en la tablet, mantén pulsado el cuadro de escribir → Pegar) y envía.":"Envía el texto.")+
+          "Se abre el chat de "+tt+" (si no se abre, <a href='"+chat+"' target='_blank' rel='noopener' style='font-weight:700;color:#1f8f4e'>pulsa aquí</a>). "+(ok?"Pega la imagen (Ctrl+V; en la tablet, mantén pulsado el cuadro de escribir → Pegar) y envía.":"Envía el texto.")+
           " · <a href='"+chat+"?text="+encodeURIComponent(txt)+"' target='_blank' rel='noopener'>o enviar solo el texto</a>"};
         var ids=m.map(function(s){return s.getAttribute("data-r")}),op=window.opener;
-        if(!op||!op.recibosImagen||!window.ClipboardItem||!navigator.clipboard||!navigator.clipboard.write){pinta(false);return}
+        if(!op||!op.recibosImagen||!window.ClipboardItem||!navigator.clipboard||!navigator.clipboard.write){pinta(false);window.open(chat+"?text="+encodeURIComponent(txt),"_blank");return}
         box.style.display="block";box.textContent="Preparando la imagen…";
-        try{navigator.clipboard.write([new ClipboardItem({"image/png":op.recibosImagen(${JSON.stringify(aid)},ids).then(function(b){if(!b)throw new Error("sin imagen");return b})})]).then(function(){pinta(true)},function(){pinta(false)})}catch(er){pinta(false)}
+        try{navigator.clipboard.write([new ClipboardItem({"image/png":op.recibosImagen(${JSON.stringify(aid)},ids).then(function(b){if(!b)throw new Error("sin imagen");return b})})]).then(function(){pinta(true);window.open(chat,"_blank")},function(){pinta(false);window.open(chat+"?text="+encodeURIComponent(txt),"_blank")})}catch(er){pinta(false)}
         return}secs.forEach(function(s){var c=s.querySelector("input");c.checked=f==="todos"||(f==="pend"?s.classList.contains("pend"):s.classList.contains("pag"))});sync()});sync()})();<\/script></body></html>`;
   const w=window.open("","_blank");if(!w){toast("El navegador ha bloqueado la ventana: permite las ventanas emergentes para esta web.");return}w.document.open();w.document.write(html);w.document.close()}
 function vRecibosLectura(a,id){if(!a)return "";const r=[...(a.recibos||[])].filter(x=>x&&x.estado!=="anulado").sort((x,y)=>(x.estado==="pagado")-(y.estado==="pagado")||String(y.emitido).localeCompare(String(x.emitido)));
@@ -5622,7 +5624,7 @@ function onLink(){
   if(S.esDir)arrancarDireccion(db);else arrancarCuenta(db,user);
 })();
 </script>
-<script src="gestion.js?v=12dic-v259"></script>
+<script src="gestion.js?v=12dic-v261"></script>
 
 
 </body></html>

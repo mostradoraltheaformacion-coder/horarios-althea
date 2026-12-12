@@ -630,7 +630,10 @@ async function enviarRecibosWA(id,rids,tel){const a=(typeof esPlus==="function"&
   tel=String(tel||"").replace(/\D/g,"").slice(-9);if(tel.length!==9){toast("Este alumno no tiene un móvil guardado: añádelo en su ficha");return}
   const rs=(a.recibos||[]).filter(r=>r&&rids.includes(r.id));if(!rs.length)return;const pend=rs.filter(r=>r.estado!=="pagado"),tp=pend.reduce((x,r)=>x+(+r.importe||0),0);
   const txt=`${rs.length===1?(rs[0].estado==="pagado"?"Justificante de pago":"Recibo"):"Recibos"} de ${titulo(a.nombre||"")}${tp>0.004?` · pendiente ${eur(Math.round(tp*100)/100)}`:""} · Althea Formación`;
-  await enviarTicketWA({nombre:a.nombre,recibos:rs.map(r=>({numero:r.numero,concepto:r.concepto,importe:+r.importe||0})),total:rs.reduce((x,r)=>x+(+r.importe||0),0),id:rs[0].id},tel,recibosImagen(id,rs.map(r=>r.id)),txt)}
+  const tot=rs.reduce((x,r)=>x+(+r.importe||0),0),pag=rs.filter(r=>r.estado==="pagado"),uf=pag.map(r=>String(r.pagado||(r.caja&&r.caja.t)||"").slice(0,10)).filter(Boolean).sort().pop();
+  const wa=rs.length===1?(pend.length?{p1:"recibo",p3:`${eur(tot)} pendiente de pago`}:{p1:"justificante de pago",p3:`${eur(tot)} pagado${uf?" el "+fecha4(uf):""}`})
+    :{p1:"resumen de recibos",p3:pend.length?`${rs.length} recibos, ${eur(Math.round(tot*100)/100)}; pendiente ${eur(Math.round(tp*100)/100)}`:`${rs.length} recibos pagados, ${eur(Math.round(tot*100)/100)}`};
+  await enviarTicketWA({nombre:a.nombre,alumno:id,wa,recibos:rs.map(r=>({numero:r.numero,concepto:r.concepto,importe:+r.importe||0})),total:tot,id:rs[0].id},tel,recibosImagen(id,rs.map(r=>r.id)),txt)}
 window.enviarRecibosWA=enviarRecibosWA;
 const esTactil=()=>{try{return matchMedia("(pointer:coarse)").matches}catch(_){return false}};
 /* 30/11/2026: en la tablet, «Compartir» solo deja elegir contactos guardados en la tablet: con un número nuevo salía «Sin resultados».
@@ -658,8 +661,38 @@ function waTablet(c,tel,txt,blobP){const pBlob=blobP||ticketImagen(c);
     const sb=ov.querySelector("#wa-share");if(sb)sb.onclick=async()=>{try{const b=await pBlob;const f=new File([b],"justificante.png",{type:"image/png"});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],text:txt});ov.remove()}else toast("Esta tablet no deja compartir la imagen.")}catch(e){if(!(e&&e.name==="AbortError"))toast("No se ha podido compartir.")}}};
   pinta("");document.body.appendChild(ov);
   try{navigator.clipboard.write([new ClipboardItem({"image/png":pBlob})]).then(()=>{copiado=true;if(ov.isConnected)pinta("ok")},()=>{if(ov.isConnected)pinta("no")})}catch(_){pinta("no")}}
+/* 12/12/2026 (titular: «quiero que lo envíe directo»): envío por la API de WhatsApp (número 956 40 56 98, plantilla
+   «justificante_pago»). La llave está en Google (Secret Manager); la app solo manda el ticket y el teléfono a la función
+   enviar-justificante, que comprueba que quien envía es dirección, mostrador o Ainea. Si falla, queda el método de antes. */
+const WA_API="https://enviar-justificante-425534321650.europe-west1.run.app";
+const fecha4=d=>{const f=fmtFecha(String(d||"").slice(0,10));return f.replace(/\/(\d\d)$/,"/20$1")};
+async function waToken(){try{if(window.__fb&&typeof window.__fb.idToken==="function")return await window.__fb.idToken()}catch(_){}
+  try{const m=await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js");const u=m.getAuth().currentUser;return u?await u.getIdToken():null}catch(e){console.warn(e);return null}}
+const blobB64=b=>new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=ko;r.readAsDataURL(b)});
+function waParams(c){if(c.wa)return c.wa;
+  return {p1:"justificante de pago",p3:c.anulado?`${eur(+c.total)} · cobro anulado`:`${eur(+c.total)} pagado el ${fecha4(c.dia)}`}}
+async function waApiEnviar(c,tel,blobP){
+  const ov=document.createElement("div");ov.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:9999;display:flex;align-items:center;justify-content:center";
+  ov.innerHTML=`<div style="background:var(--surface,#fff);color:var(--ink,#222);border-radius:14px;padding:18px 22px;font-size:16px;box-shadow:0 10px 30px rgba(0,0,0,.3)">Enviando por WhatsApp a ${esc(tel.replace(/(\d{3})(\d{3})(\d{3})/,"$1 $2 $3"))}…</div>`;
+  document.body.appendChild(ov);
+  try{const b=await (blobP||ticketImagen(c));if(!b)throw new Error("imagen");const tok=await waToken();if(!tok)throw new Error("sesion");
+    const pr=waParams(c),ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),45000);
+    const r=await fetch(WA_API,{method:"POST",signal:ctl.signal,headers:{"Content-Type":"application/json",Authorization:"Bearer "+tok},
+      body:JSON.stringify({tel:"34"+tel,imagen:await blobB64(b),p1:pr.p1,p2:titulo(c.nombre||""),p3:pr.p3,ref:{aid:c.alumno||c.aid||"",rid:c.id||"",tipo:c.wa?"recibo":"cobro"}})});
+    clearTimeout(tm);let j=null;try{j=await r.json()}catch(_){}
+    if(r.ok&&j&&j.ok){ov.remove();return {ok:true}}
+    ov.remove();return {ok:false,err:(j&&(j.detalle||j.error))||("HTTP "+r.status),code:j&&j.code}}
+  catch(e){ov.remove();return {ok:false,err:e&&e.name==="AbortError"?"tiempo agotado":String(e&&e.message||e)}}}
+function waOkAviso(tel){const t=tel.replace(/(\d{3})(\d{3})(\d{3})/,"$1 $2 $3");const ov=document.createElement("div");
+  ov.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px";
+  ov.innerHTML=`<div style="background:var(--surface,#fff);color:var(--ink,#222);border-radius:16px;max-width:400px;width:100%;padding:20px;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.3)">
+    <div style="font-size:40px;color:#1a7f37">✓</div><h3 style="margin:6px 0">Enviado por WhatsApp</h3><p style="margin:0 0 14px">El justificante ha salido hacia el ${esc(t)} desde el WhatsApp de Althea (956 40 56 98).</p>
+    <button class="btn primary" style="width:100%;padding:12px;font-size:16px">Aceptar</button></div>`;
+  ov.querySelector("button").onclick=()=>ov.remove();ov.addEventListener("click",e=>{if(e.target===ov)ov.remove()});document.body.appendChild(ov);setTimeout(()=>{if(ov.isConnected)ov.remove()},6000)}
 async function enviarTicketWA(c,tel,blobP,txtP){
   const txt=txtP||`Justificante de pago de ${titulo(c.nombre||"")} · ${eur(+c.total)} · Althea Formación`;
+  if(WA_API){const pb=blobP||ticketImagen(c);const r=await waApiEnviar(c,tel,pb);if(r.ok){waOkAviso(tel);return}
+    console.warn("WhatsApp API:",r);toast("No se ha podido enviar directo ("+String(r.err||"").slice(0,80)+"). Usa el método de siempre.");blobP=pb}
   if(window.ClipboardItem||navigator.canShare){waTablet(c,tel,txt,blobP);return}
   let blob=null;try{blob=await (blobP||ticketImagen(c))}catch(e){console.error(e)}
   const file=blob?new File([blob],`justificante-${(c.recibos||[]).map(r=>r.numero).filter(Boolean).join("-").replace(/[^A-Za-z0-9-]/g,"")||c.id}.png`,{type:"image/png"}):null;

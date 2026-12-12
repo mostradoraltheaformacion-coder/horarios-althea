@@ -492,6 +492,8 @@ function vConceptosEdit(){const L=GC.edCon,cats=CATS.filter(([k,,t])=>t!=="p");
   return `<div class="panel" style="padding:10px 12px;margin-top:8px"><b>Conceptos de apuntes</b> <span class="note">· la categoría es con la que llega a Gastos</span>
     ${L.map((x,i)=>`<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px"><input type="text" data-gccon="${i}|n" value="${esc(x.n)}" maxlength="60" style="flex:1 1 180px"><select data-gccon="${i}|s">${Object.entries(SIG_TXT).map(([k,l])=>`<option value="${k}" ${k===x.s?"selected":""}>${l}</option>`).join("")}</select>${sel(i,x.cat)}<button class="btn small" data-gc="conquitar" data-i="${i}" aria-label="Quitar">×</button></div>`).join("")}
     <div class="row" style="gap:8px;margin-top:8px;border:0;padding:0"><button class="btn small" data-gc="conadd">+ Añadir concepto</button><button class="btn small primary" data-gc="conok">Guardar conceptos</button><button class="btn small" data-gc="conno">Cancelar</button></div></div>`}
+/* 12/12/2026 (titular): mostrador también puede mirar los cobros de los últimos 7 días (reimprimir o reenviar justificantes) */
+const gcDiaVer=()=>GC.dia&&(!esMos()||GC.dia>=sumaDias(todayISO(),-7))&&GC.dia<=todayISO()?GC.dia:todayISO();
 function vCajaEstado(dia){
   /* 10/11/2026: el saldo pasa solo de un día a otro. Se propone lo contado en el último cierre; y si el último día con caja
      abierta no se llegó a cerrar, lo que debería haber quedado ese día (con aviso de que conviene contarlo). */
@@ -524,10 +526,11 @@ function vCajaEstado(dia){
     ${movs.map(linea).join("")}${form}</div>`;
 }
 function vCajaDia(){
-  const dir=!esMos(),dia=GC.dia&&dir?GC.dia:todayISO(),l=cobrosDia(dia),val=l.filter(c=>!c.anulado);
+  const dir=!esMos(),dia=gcDiaVer(),l=cobrosDia(dia),val=l.filter(c=>!c.anulado);
   const por={};for(const c of val)por[c.forma]=(por[c.forma]||0)+(+c.total||0);const tot=val.reduce((s,c)=>s+(+c.total||0),0);
-  return `${vCajaEstado(dia)}<div class="panel" style="padding:14px 16px">
-    <div class="bar" style="margin:0 0 6px"><b style="font-size:15px;margin-right:auto">${dia===todayISO()?"Cobros de hoy":"Cobros del "+fmtFecha(dia)}</b>${dir?`<input type="date" id="gc-dia" value="${dia}" max="${todayISO()}" aria-label="Día">`:""}</div>
+  return `${dir||dia===todayISO()?vCajaEstado(dia):""}<div class="panel" style="padding:14px 16px">
+    <div class="bar" style="margin:0 0 6px"><b style="font-size:15px;margin-right:auto">${dia===todayISO()?"Cobros de hoy":"Cobros del "+fmtFecha(dia)}</b><input type="date" id="gc-dia" value="${dia}" max="${todayISO()}" ${dir?"":`min="${sumaDias(todayISO(),-7)}"`} aria-label="Día"></div>
+    ${!dir&&dia!==todayISO()?`<p class="note" style="margin:0 0 6px">Día anterior: solo para ver, reimprimir o reenviar justificantes. <a href="#" data-gc="hoy">Volver a hoy</a></p>`:""}
     <div class="stats" style="margin-bottom:8px"><div class="stat"><b>${eur(r2(tot))}</b><span>${val.length} cobro${val.length===1?"":"s"}</span></div>
       ${FORMAS.filter(([k])=>por[k]).map(([k,lb])=>`<div class="stat"><b>${eur(r2(por[k]))}</b><span>${lb}</span></div>`).join("")}</div>
     ${l.length?l.map(c=>`<div class="row" style="flex-wrap:wrap;${c.anulado?"opacity:.55":""}"><span class="note" style="font-variant-numeric:tabular-nums">${horaC(c)}</span><span class="grow" style="white-space:normal;flex-basis:200px">${esc(titulo(c.nombre||""))} <span class="note">· ${(c.recibos||[]).map(r=>esc(r.numero||r.concepto||"")).join(", ")} · cobra ${esc(c.quien||c.por||"")}</span>${c.anulado?(()=>{const x=anulacionDe(c.id);return ` <span class="badge b-no">anulado</span>${x?`<br><span class="note" style="color:var(--bad)">Anulado a las ${horaDe(x.t)} por ${esc(x.por||"")}: «${esc(x.motivo||"")}»</span>`:""}`})():""}${cajaPrueba()&&!c.anulado?(()=>{const a=S.alumnos.get(c.alumno),rs=(c.recibos||[]).map(x=>((a&&a.recibos)||[]).find(y=>y.id===x.id)),ok=rs.every(y=>y&&y.estado==="pagado");return ` <span class="badge ${ok?"b-si":"b-pend"}" title="Estado del recibo según el último listado de Argos">${ok?"pagado en Argos":"pendiente en Argos"}</span>`})():""}${c.nota?`<br><span class="note">«${esc(c.nota)}»</span>`:""}</span>
@@ -701,7 +704,8 @@ document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.c
   else if(act==="forma"){GC.hora=(($("#gc-hora")||{}).value)||GC.hora;GC.forma=t.dataset.v;render()}
   else if(act==="cobrar"){t.disabled=true;await cobrar();t.disabled=false}
   else if(act==="nuevo"){GC.ultimo=null;GC.al=null;GC.q="";GC.tel=null;GC.rel=null;render();setTimeout(()=>{const i=$("#gc-q");if(i)i.focus()},0)}
-  else if(act==="ver"){const c=cobrosDia(GC.dia&&!esMos()?GC.dia:todayISO()).find(x=>x.id===t.dataset.id);if(c){GC.ultimo=c;GC.tel=null;GC.rel=null;render();scrollTo(0,0)}}
+  else if(act==="hoy"){e.preventDefault();GC.dia="";render()}
+  else if(act==="ver"){const c=cobrosDia(gcDiaVer()).find(x=>x.id===t.dataset.id);if(c){GC.ultimo=c;GC.tel=null;GC.rel=null;render();scrollTo(0,0)}}
   else if(act==="imprimir"){if(GC.ultimo)imprimirTicket({...GC.ultimo,anulado:anulados().has(GC.ultimo.id)})}
   else if(act==="wa"){const c=GC.ultimo&&{...GC.ultimo,anulado:anulados().has(GC.ultimo.id)};if(!c)return;const tel=digitos(($("#gc-tel")||{}).value||"").slice(-9);if(tel.length!==9){toast("Escribe un móvil de 9 cifras");return}
     await enviarTicketWA(c,tel);

@@ -4173,19 +4173,37 @@ function pdPaneles(){const mes=todayISO().slice(0,7),out=[];
     const h=pdTry(f,"");if(h&&/class="aviso (pend|no)\b/.test(h))out.push(h)}
   return out}
 function pdContar(){if(S.role!=="dir"||esMos())return 0;if(PD.cache&&Date.now()-PD.t<20000)return PD.cache;
-  const n=pdTarjetas().filter(x=>!x.info).length+pdPaneles().length;PD.cache=n;PD.t=Date.now();return n}
+  const n=pdTarjetas().filter(x=>!x.info).length+pdPaneles().length+(typeof WE!=="undefined"?WE.docs.length:0);PD.cache=n;PD.t=Date.now();return n}
+/* 12/12/2026 (titular): lo que contestan las familias al 956 40 56 98 (número que solo envía). La función de Google les responde
+   sola remitiéndoles al 685 950 732 y guarda el mensaje en waEntrantes; aquí sale en Pendientes hasta marcarlo como leído. */
+const WE={docs:[],sub:null,err:false};
+function waEntEscuchar(){if(WE.sub||!S.db||S.role!=="dir"||(typeof esMos==="function"&&esMos()))return;
+  try{WE.sub=S.db.collection("waEntrantes").where("leido","==",false).onSnapshot(s=>{WE.docs=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(+b.ts||0)-(+a.ts||0));WE.err=false;PD.cache=null;if(S.view==="pendientes")render()},()=>{WE.err=true})}catch(_){}}
+setInterval(()=>{try{waEntEscuchar()}catch(_){}},5000);
+function waEntQuien(de){const t=tel9(de);if(t.length!==9)return [];const out=[];for(const [id,a] of S.alumnos){try{if(!a.baja&&contactosAl(a).some(c=>c.tel===t))out.push(titulo(a.nombre||""))}catch(_){}}return out}
+function vWaEntrantes(){if(!WE.docs.length)return "";
+  return `<div class="panel" style="padding:0;margin-bottom:12px;overflow:hidden"><div style="padding:10px 12px"><b>Mensajes de familias al WhatsApp de avisos (956 40 56 98)</b><br><span class="note">Ese número no lo lee nadie: ya se les ha contestado solos que escriban al 685 950 732. Si hace falta, respóndeles tú desde el WhatsApp del centro.</span></div>
+  ${WE.docs.map(m=>{const q=waEntQuien(m.de),t=tel9(m.de),f=m.ts?new Date(m.ts*1000):null;
+    return `<div class="row" style="flex-wrap:wrap;gap:8px;padding:10px 12px;border-top:1px solid var(--line);align-items:center">
+      <span class="grow" style="min-width:220px"><b>${q.length?esc(q.join(", ")):"Número no reconocido"}</b> <span class="note">· ${esc(fmtTel(t))}${m.nombre?" · «"+esc(m.nombre)+"»":""}${f?" · "+f.toLocaleDateString("es-ES")+" "+f.toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"}):""}</span><br>${esc(m.texto||"")}</span>
+      <a class="btn small primary" href="https://wa.me/34${t}" target="_blank" rel="noopener">Responder (WhatsApp del centro)</a>
+      <button class="btn small" data-wein="${esc(m.id)}">Leído</button></div>`}).join("")}</div>`}
+document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.closest("[data-wein]");if(!t||S.role!=="dir")return;e.preventDefault();t.disabled=true;
+  try{await S.db.doc("waEntrantes/"+t.dataset.wein).update({leido:true,leidoPor:quienSoy(),leidoT:nowISO()});WE.docs=WE.docs.filter(x=>x.id!==t.dataset.wein);PD.cache=null;render()}
+  catch(_){t.disabled=false;toast("No se ha podido marcar: faltan permisos (reglas de waEntrantes)")}});
 function vPendientes(){if(S.role!=="dir"||esMos())return `<div class="empty">Solo dirección.</div>`;
-  const T=pdTarjetas(),P=pdPaneles();PD.cache=T.filter(x=>!x.info).length+P.length;PD.t=Date.now();
+  waEntEscuchar();
+  const T=pdTarjetas(),P=pdPaneles();PD.cache=T.filter(x=>!x.info).length+P.length+WE.docs.length;PD.t=Date.now();
   const G=[["banco","Banco, gastos y documentos"],["caja","Caja"],["fact","Facturación"],["ase","Asesoría"],["rec","Recibos, horas extra y horarios"],["vales","Vales regalo"],["seg","Seguridad"]];
   const tarjeta=x=>`<div class="row" style="flex-wrap:wrap;gap:8px;padding:10px 12px;border-top:1px solid var(--line);align-items:center">
       <span class="grow" style="min-width:220px"><b${x.info?' style="font-weight:600"':""}>${esc(x.tit)}</b>${x.info?` <span class="badge b-off">para saber</span>`:""}<br><span class="note">${esc(x.txt)}</span></span>
       <button class="btn small${x.info?"":" primary"}" data-pd="${esc(x.ir.v)}"${x.mes?` data-mes="${esc(x.mes)}"`:""}>Ir</button></div>`;
   const bloques=G.map(([g,t])=>{const l=T.filter(x=>x.g===g);return l.length?`<div class="panel" style="padding:0;margin-bottom:12px;overflow:hidden"><div style="padding:10px 12px"><b>${t}</b></div>${l.map(tarjeta).join("")}</div>`:""}).join("");
-  const nada=!T.length&&!P.length;
+  const nada=!T.length&&!P.length&&!WE.docs.length;
   return `<div class="bar"><h2>Pendientes de dirección</h2><span class="legend note">${nada?"":`${PD.cache} cosa${PD.cache===1?"":"s"} por hacer`}</span></div>
   <p class="note" style="margin-top:0">Todo lo que tienes que hacer tú, en un solo sitio. Lo que es de las profesoras (pasar lista, faltas, recuperaciones, cambios de clase) sigue en sus pestañas. Al resolver cada cosa, desaparece de aquí.</p>
   ${nada?`<div class="panel"><div class="empty">✓ Todo al día.</div></div>`:""}
-  ${bloques}
+  ${vWaEntrantes()}${bloques}
   ${P.length?`<h3 style="margin:14px 0 6px">Alumnos, altas y recibos</h3>${P.join("")}`:""}`}
 document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-pd]");if(!t||S.role!=="dir")return;e.preventDefault();const v=t.dataset.pd;
   if(v==="atrasados"){S.view="recibos";S.recFil="atrasados"}

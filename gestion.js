@@ -549,12 +549,23 @@ function textoJust(c){const L=[`*Althea Formación* · Justificante de pago`,`Al
    no lleva la palabra «Factura» para no duplicar la de Argos. */
 const EMISOR={nombre:"ALTHEA FORMACIÓN",dir:"C/ Iro 5",cp:"11130 - Chiclana de la Frontera (Cádiz)",nif:"48966357-R"};
 const EXENTO_IVA="Exento de IVA: Art. 20.1.9 de la Ley 37/1992 (Ley del IVA) de 28 de diciembre y Art. 20.9 del Reglamento del IVA";
-function imprimirTicket(c){
+/* 12/12/2026 (titular, foto del ticket): la impresora térmica tramaba los logos (salían punteados y el de abajo muy flojo).
+   Se imprimen en blanco y negro puro, sacados de los mismos logos a 4 veces su tamaño. */
+let TK_BNp=null;
+function logosBN(){if(TK_BNp)return TK_BNp;TK_BNp=(async()=>{const o={};
+  for(const [k,s] of [["af",typeof LOGO_AF==="string"?LOGO_AF:null],["lg",typeof LOGO==="string"?LOGO:null]]){if(!s)continue;try{const i=await tkCargarImg(s);if(!i)continue;
+    const sc=4,cv=document.createElement("canvas");cv.width=i.width*sc;cv.height=i.height*sc;const x=cv.getContext("2d");x.imageSmoothingEnabled=true;x.imageSmoothingQuality="high";x.drawImage(i,0,0,cv.width,cv.height);
+    const d=x.getImageData(0,0,cv.width,cv.height),p=d.data;for(let j=0;j<p.length;j+=4){const v=(.299*p[j]+.587*p[j+1]+.114*p[j+2])<175?0:255;p[j]=p[j+1]=p[j+2]=v;p[j+3]=255}
+    x.putImageData(d,0,0);o[k]=cv.toDataURL("image/png")}catch(e){console.warn(e)}}
+  window.TK_BN=o;return o})();return TK_BNp}
+setTimeout(()=>{try{logosBN()}catch(_){}},4000);
+async function imprimirTicket(c){
+  let L={};try{L=await logosBN()}catch(_){}
   const w=anchoTk(),old=$("#ticket");if(old)old.remove();
   const el=document.createElement("div");el.id="ticket";el.className="tk"+w;
   const nums=(c.recibos||[]).map(r=>r.numero).filter(Boolean);
   const h=t=>`<div class="tkh">${t}</div>`;
-  el.innerHTML=`${typeof LOGO_AF==="string"?`<div style="text-align:center"><img src="${LOGO_AF}" alt="" style="width:22mm"></div>`:""}
+  el.innerHTML=`${typeof LOGO_AF==="string"?`<div style="text-align:center"><img src="${L.af||LOGO_AF}" alt="" style="width:22mm"></div>`:""}
     ${h("Justificante de pago")}
     <div class="tk2"><div><b>${EMISOR.nombre}</b><br>${EMISOR.dir}<br>${EMISOR.cp}<br>NIF: ${EMISOR.nif}</div>
       <div>${nums.length?`Recibo nº<br>${nums.map(esc).join("<br>")}<br>`:""}Fecha:<br>${fmtFecha(c.dia).replace(/\/(\d\d)$/,"/20$1")}<br>${horaC(c)}</div></div>
@@ -566,7 +577,7 @@ function imprimirTicket(c){
     ${c.forma==="efectivo"&&c.entregado!=null?`<div>Entregado: ${eur(+c.entregado)} · Cambio: ${eur(+c.cambio||0)}</div>`:""}
     <div>Atendido por: ${esc(c.quien||c.por||"")}</div>${c.anulado?"<div><b>COBRO ANULADO</b></div>":""}
     ${cajaPrueba()?`<div class="tkx" style="margin-top:4px">Justificante de pago. La factura la emite el centro aparte.</div>`:""}
-    ${typeof LOGO==="string"?`<div style="text-align:center;margin-top:6px"><img src="${LOGO}" alt="" style="width:38mm"></div>`:`<div style="text-align:center">¡Gracias!</div>`}`;
+    ${typeof LOGO==="string"?`<div style="text-align:center;margin-top:8px"><img src="${L.lg||LOGO}" alt="" style="width:34mm"></div>`:`<div style="text-align:center">¡Gracias!</div>`}<div style="height:8mm"></div>`;
   document.body.appendChild(el);document.body.classList.add("printtk");
   const fin=()=>{document.body.classList.remove("printtk");el.remove();removeEventListener("afterprint",fin)};addEventListener("afterprint",fin);
   const imgs=[...el.querySelectorAll("img")];Promise.all(imgs.map(i=>i.complete?1:new Promise(r=>{i.onload=i.onerror=r}))).then(()=>setTimeout(()=>window.print(),50));
@@ -575,10 +586,10 @@ document.head.insertAdjacentHTML("beforeend",`<style>#ticket{display:none}
 @media print{body.printtk>*:not(#ticket){display:none!important}body.printtk{background:#fff!important;padding:0!important}body.printtk::before{display:none}
 body.printtk #ticket{display:block!important;color:#000;font:11px/1.3 Arial,"DejaVu Sans",sans-serif;margin:0;padding:2mm 3mm}
 body.printtk #ticket.tk80{width:72mm}body.printtk #ticket.tk58{width:48mm;font-size:9.5px}
-#ticket .tkh{font-size:1.45em;border-bottom:1.5px solid #000;margin:6px 0 3px;padding-bottom:1px}
+#ticket .tkh{font-size:1.45em;border-bottom:2px solid #000;margin:6px 0 3px;padding-bottom:1px}
 #ticket .tk2{display:flex;gap:6px;justify-content:space-between}#ticket .tk2>div:last-child{text-align:left;white-space:nowrap}
 #ticket .tkl{display:flex;justify-content:space-between;gap:6px}#ticket .tkt{font-size:1.6em;font-weight:700;margin:4px 0}
-#ticket .tkx{font-style:italic;font-size:.9em;text-align:justify}#ticket hr{border:0;border-top:1px solid #999;margin:4px 0}
+#ticket .tkx{font-style:italic;font-size:.9em;text-align:justify}#ticket hr{border:0;border-top:1px solid #000;margin:4px 0}#ticket img{image-rendering:pixelated}
 @page{margin:0}}</style>`);
 
 /* Imagen del ticket (PNG) para enviarla por WhatsApp: mismo contenido que el ticket impreso. */

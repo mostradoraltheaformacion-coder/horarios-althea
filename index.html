@@ -398,7 +398,7 @@ details.fh{display:block}details.fh summary{cursor:pointer}
 </main>
 <div id="layer"></div>
 <script>window.__fbListo=new Promise(r=>{window.__fbResolver=r});window.__preListo=new Promise(r=>{window.__preResolver=r})</script>
-<script type="module" src="fb.js?v=12dic-v268"></script>
+<script type="module" src="fb.js?v=12dic-v269"></script>
 <script>
 const DIAS=["Lunes","Martes","Miércoles","Jueves","Viernes"];
 const HORAS=["10-11","11-12","3-4","4-5","5-6","6-7","7-8","8-9","9-10"];
@@ -1306,7 +1306,7 @@ function idPorNombre(n){n=n.replace(/\s+/g," ").trim().toUpperCase();for(const [
 
 
 /* ---------- vistas ---------- */
-const APP_VER="12dic-v268";
+const APP_VER="12dic-v269";
 /* Desplegables (<details>): la app vuelve a dibujar la pantalla cada vez que llegan datos, y se cerraban solos. Se recuerda lo que
    la usuaria abre o cierra (por el texto del título, sin números) y se respeta al volver a dibujar (08/11/2026). */
 const DET={};const detKey=d=>{const sm=d.querySelector("summary");return sm?sm.textContent.replace(/[\d.,€]+/g,"").replace(/\s+/g," ").trim().slice(0,60):""};
@@ -4399,7 +4399,7 @@ function imprimirRecibos(a,aid){if(!a)return;const E=typeof faEmisor==="function
   const blk=(r,i)=>{const pag=r.estado==="pagado",lin=Array.isArray(r.lineas)&&r.lineas.length>1?r.lineas:null;
     /* 12/12/2026 (titular): el mismo ticket que se imprime al cobrar (imprimirTicket), con «PAGADO» y la fecha o «PENDIENTE DE PAGO» */
     const fp=fPago(r),fe=String(r.emitido||"").slice(0,10),EM=typeof EMISOR!=="undefined"?EMISOR:{nombre:"ALTHEA FORMACIÓN",dir:"",cp:"",nif:""},h=t=>`<div class="tkh">${t}</div>`;
-    const tk=`<div class="tk">${typeof LOGO_AF==="string"?`<div style="text-align:center"><img src="${LOGO_AF}" alt="" style="width:22mm"></div>`:""}
+    const tk=`<div class="tk">${typeof LOGO_AF==="string"?`<div style="text-align:center"><img src="${(window.TK_BN&&TK_BN.af)||LOGO_AF}" alt="" style="width:22mm"></div>`:""}
       ${h(pag?"Justificante de pago":"Recibo")}
       <div class="tk2"><div><b>${e(EM.nombre)}</b><br>${e(EM.dir)}<br>${e(EM.cp)}<br>NIF: ${e(EM.nif)}</div><div>${r.numero?`Recibo nº<br>${e(r.numero)}<br>`:""}Fecha:<br>${fmtFecha(fe)}</div></div>
       ${h("Cliente")}<div>${e(String(a.nombre||"").toUpperCase())}</div>
@@ -4409,7 +4409,7 @@ function imprimirRecibos(a,aid){if(!a)return;const E=typeof faEmisor==="function
       ${pag?`${h("Detalles de pago")}<div class="tkest ok">PAGADO</div><div>Fecha de pago: ${fp?fmtFecha(fp):"—"}</div>${r.forma?`<div>Forma de pago: ${e(r.forma)}</div>`:""}${r.caja&&r.caja.por?`<div>Atendido por: ${e(r.caja.por)}</div>`:""}`
         :`${h("Estado")}<div class="tkest no">PENDIENTE DE PAGO</div>`}
       ${typeof cajaPrueba==="function"&&cajaPrueba()?`<div class="tkx" style="margin-top:4px">${pag?"Justificante de pago":"Recibo"}. La factura la emite el centro aparte.</div>`:""}
-      ${typeof LOGO==="string"?`<div style="text-align:center;margin-top:6px"><img src="${LOGO}" alt="" style="width:38mm"></div>`:`<div style="text-align:center">¡Gracias!</div>`}</div>`;
+      ${typeof LOGO==="string"?`<div style="text-align:center;margin-top:8px"><img src="${(window.TK_BN&&TK_BN.lg)||LOGO}" alt="" style="width:34mm"></div>`:`<div style="text-align:center">¡Gracias!</div>`}</div>`;
     const lt=`${r.numero?r.numero+" · ":""}${r.concepto||r.curso||"Recibo"} · ${eur(+r.importe||0)} · ${pag?"Pagado"+(fPago(r)?" el "+fmtFecha(fPago(r)):"")+(r.forma?" ("+r.forma+")":""):"PENDIENTE DE PAGO"}`;
     return `<section class="rec ${pag?"pag":"pend"}" data-i="${i}" data-r="${e(r.id||"")}" data-t="${e(lt)}" data-imp="${+r.importe||0}"><label class="sel"><input type="checkbox" checked data-i="${i}"> Imprimir este</label>${tk}<div class="folio">
       <div class="cab"><div><b>${e(E.comercial||"Althea Formación")}</b><br>${e(E.nombre)}${E.nif?" · NIF "+e(E.nif):""}<br>${e(E.dir)}${E.cp||E.pob?" · "+e(E.cp)+" "+e(E.pob):""}</div>
@@ -4434,8 +4434,8 @@ function imprimirRecibos(a,aid){if(!a)return;const E=typeof faEmisor==="function
     @media print{body{background:#fff;padding:0}.barra,.sel{display:none}.rec{border-color:#999;margin-bottom:10mm}.rec.noimp{display:none}}
     .tk{display:none}body.mtk .folio{display:none}body.mtk .tk{display:block;color:#000;font:11px/1.3 Arial,"DejaVu Sans",sans-serif;width:72mm;margin:0 auto}
     body.mtk.w58 .tk{width:48mm;font-size:9.5px}body.mtk .rec{max-width:80mm;padding:3mm}
-    .tk .tkh{font-size:1.45em;border-bottom:1.5px solid #000;margin:6px 0 3px;padding-bottom:1px}.tk .tk2{display:flex;gap:6px;justify-content:space-between}.tk .tk2>div:last-child{white-space:nowrap}
-    .tk .tkl{display:flex;justify-content:space-between;gap:6px}.tk .tkt{font-size:1.6em;font-weight:700;margin:4px 0}.tk .tkx{font-style:italic;font-size:.9em;text-align:justify}.tk hr{border:0;border-top:1px solid #999;margin:4px 0}
+    .tk .tkh{font-size:1.45em;border-bottom:2px solid #000;margin:6px 0 3px;padding-bottom:1px}.tk .tk2{display:flex;gap:6px;justify-content:space-between}.tk .tk2>div:last-child{white-space:nowrap}
+    .tk .tkl{display:flex;justify-content:space-between;gap:6px}.tk .tkt{font-size:1.6em;font-weight:700;margin:4px 0}.tk .tkx{font-style:italic;font-size:.9em;text-align:justify}.tk hr{border:0;border-top:1px solid #000;margin:4px 0}
     .tk .tkest{font-size:1.5em;font-weight:700;margin:3px 0;text-align:center;border:2px solid #000;padding:2px}
     @media print{body.mtk .rec{border:0;border-bottom:1px dashed #000;border-radius:0;margin:0;padding:2mm 3mm 4mm}body.mtk{padding:0}}
   </style><style id="pg">@media print{@page{margin:0}}</style></head><body class="mtk${typeof anchoTk==="function"&&anchoTk()==="58"?" w58":""}"><div class="barra"><b style="margin-right:auto">${e(titulo(a.nombre))} · ${rs.length} recibo${rs.length===1?"":"s"}${nP?` · ${nP} pendiente${nP===1?"":"s"} (${eur(Math.round(tP*100)/100)})`:" · al día"}</b>
@@ -5658,7 +5658,7 @@ function onLink(){
   if(S.esDir)arrancarDireccion(db);else arrancarCuenta(db,user);
 })();
 </script>
-<script src="gestion.js?v=12dic-v268"></script>
+<script src="gestion.js?v=12dic-v269"></script>
 
 
 </body></html>

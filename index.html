@@ -398,7 +398,7 @@ details.fh{display:block}details.fh summary{cursor:pointer}
 </main>
 <div id="layer"></div>
 <script>window.__fbListo=new Promise(r=>{window.__fbResolver=r});window.__preListo=new Promise(r=>{window.__preResolver=r})</script>
-<script type="module" src="fb.js?v=12dic-v269"></script>
+<script type="module" src="fb.js?v=12dic-v270"></script>
 <script>
 const DIAS=["Lunes","Martes","Miércoles","Jueves","Viernes"];
 const HORAS=["10-11","11-12","3-4","4-5","5-6","6-7","7-8","8-9","9-10"];
@@ -1306,7 +1306,7 @@ function idPorNombre(n){n=n.replace(/\s+/g," ").trim().toUpperCase();for(const [
 
 
 /* ---------- vistas ---------- */
-const APP_VER="12dic-v269";
+const APP_VER="12dic-v270";
 /* Desplegables (<details>): la app vuelve a dibujar la pantalla cada vez que llegan datos, y se cerraban solos. Se recuerda lo que
    la usuaria abre o cierra (por el texto del título, sin números) y se respeta al volver a dibujar (08/11/2026). */
 const DET={};const detKey=d=>{const sm=d.querySelector("summary");return sm?sm.textContent.replace(/[\d.,€]+/g,"").replace(/\s+/g," ").trim().slice(0,60):""};
@@ -2603,7 +2603,7 @@ function vAsistencia(){
   const hoy=todayISO();if(!S.asF||S.asF>hoy)S.asF=hoy;const f=S.asF, dia=diaDe(f), fe=festivoDe(f);
   const l=DIAS.includes(dia)?sesionesFecha(p,f):[];
   const sinMarcar=l.filter(x=>pasaLista(x.o)&&!asistDe(x.a,f,x.o.hora,p)).length;
-  const chips=esDir?`<div class="bar">${EQUIPO.map(x=>`<button class="chip" data-act="asprofe" data-p="${esc(x)}" aria-pressed="${x===p}" style="--pc:${pc(x)}"><span class="dot"></span>${esc(x)}</button>`).join("")}</div>`:"";
+  const chips=esDir?`<div class="bar">${EQUIPO.map(x=>`<button class="chip" data-act="asprofe" data-p="${esc(x)}" aria-pressed="${x===p}" style="--pc:${pc(x)}"><span class="dot"></span>${esc(x)}</button>`).join("")}${!S.pv&&!S.ro&&typeof abrirAvisoCancel==="function"?`<button class="btn small" style="margin-left:auto" data-wavopen="${esc(p)}" title="Avisar por WhatsApp a las familias de que una clase no se da">📣 Avisar de clase cancelada</button>`:""}</div>`:"";
   /* días anteriores sin pasar lista (dos semanas) */
   const atras=[];for(let i=1;i<=14;i++){const g=sumaDias(hoy,-i);if(!DIAS.includes(diaDe(g))||festivoDe(g))continue;
     const n=sesionesFecha(p,g).filter(x=>pasaLista(x.o)&&!asistDe(x.a,g,x.o.hora,p)).length;if(n)atras.push({g,n})}
@@ -5658,7 +5658,7 @@ function onLink(){
   if(S.esDir)arrancarDireccion(db);else arrancarCuenta(db,user);
 })();
 </script>
-<script src="gestion.js?v=12dic-v269"></script>
+<script src="gestion.js?v=12dic-v270"></script>
 
 
 </body></html>

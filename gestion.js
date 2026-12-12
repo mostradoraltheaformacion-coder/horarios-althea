@@ -717,6 +717,71 @@ async function enviarTicketWA(c,tel,blobP,txtP){
   abrirChat(textoJust(c));
 }
 
+/* 12/12/2026 (titular): aviso por WhatsApp de clase cancelada (una profesora no puede venir un día por una urgencia).
+   Solo dirección (titular y Fani). Se elige profesora, día y horas; la app saca los alumnos que tenían clase con ella
+   (clases fijas, cambios y horas extra; no los que ya no venían) y manda a cada familia la plantilla «aviso_clase_cancelada»:
+   «la clase de {{1}} del {{2}} a las {{3}} con {{4}} no podrá impartirse por un imprevisto…». Queda apuntado en waEnvios. */
+const WAV={};
+const hhmmMin=m=>`${String(Math.floor(m/60)).padStart(2,"0")}:${String(m%60).padStart(2,"0")}`;
+const fechaAviso=f=>`${diaDe(f).toLowerCase()} ${+f.slice(8)} de ${MESES[+f.slice(5,7)-1]}`;
+function wavLista(){const p=WAV.p,f=WAV.f;if(!p||!f||!DIAS.includes(diaDe(f)))return [];
+  const m=new Map();
+  for(const {id,a,o} of sesionesFecha(p,f)){if(o.t!=="normal"&&o.t!=="extra")continue;if(String(id).startsWith("tok:"))continue;
+    if(WAV.horas&&WAV.horas.size&&!WAV.horas.has(o.ini))continue;
+    const x=m.get(id)||{id,a,ini:[]};x.ini.push(o.ini);m.set(id,x)}
+  return [...m.values()].map(x=>({...x,ini:[...new Set(x.ini)].sort((u,v)=>u-v),tel:(WAV.tel[x.id]!==undefined?WAV.tel[x.id]:telWaAl(x.id,x.a)),cont:(()=>{try{return contactosAl(x.a)}catch(_){return []}})()}))
+    .sort((u,v)=>u.ini[0]-v.ini[0]||u.a.nombre.localeCompare(v.a.nombre,"es"))}
+function wavHorasDia(){const p=WAV.p,f=WAV.f;if(!p||!f||!DIAS.includes(diaDe(f)))return [];
+  return [...new Set(sesionesFecha(p,f).filter(({id,o})=>(o.t==="normal"||o.t==="extra")&&!String(id).startsWith("tok:")).map(({o})=>o.ini))].sort((u,v)=>u-v)}
+function wavPinta(){const ov=document.getElementById("wav-ov");if(!ov)return;const hoy=todayISO(),fe=WAV.f&&festivoDe(WAV.f);
+  const hs=wavHorasDia(),l=wavLista(),sel=l.filter(x=>!WAV.no.has(x.id)&&String(x.tel||"").length===9);
+  const ejemplo=l[0]?`Hola, te informamos de que la clase de <b>${esc(titulo(l[0].a.nombre))}</b> del <b>${esc(fechaAviso(WAV.f))}</b> a las <b>${esc(l[0].ini.map(hhmmMin).join(" y "))}</b> con <b>${esc(WAV.p)}</b> no podrá impartirse por un imprevisto. Nos pondremos en contacto contigo para recuperarla. Para cualquier consulta, escríbenos al WhatsApp del centro: 685 950 732. Disculpa las molestias.`:"";
+  ov.querySelector(".wav-c").innerHTML=`<h3 style="margin:0 0 6px">Avisar de clase cancelada</h3>
+    <p class="note" style="margin:0 0 10px">Se envía por WhatsApp desde el número de Althea (956 40 56 98) a cada familia que tenía clase con esa profesora ese día.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
+      <label>Profesora <select id="wav-p">${EQUIPO.map(x=>`<option ${x===WAV.p?"selected":""}>${esc(x)}</option>`).join("")}</select></label>
+      <label>Día <input type="date" id="wav-f" value="${WAV.f||""}" min="${hoy}"></label></div>
+    ${!DIAS.includes(diaDe(WAV.f||""))?`<div class="aviso pend" style="display:block">Ese día es fin de semana.</div>`:fe?`<div class="aviso pend" style="display:block">Ese día no hay clase: ${esc(fe.nombre)}.</div>`:""}
+    ${hs.length?`<div style="margin:6px 0"><b style="font-size:14px">Horas que no se dan</b> <span class="note">(sin marcar ninguna = todo el día)</span><div class="bar" style="margin-top:4px">${hs.map(m=>`<button class="chip" data-wav="hora" data-m="${m}" aria-pressed="${!!(WAV.horas&&WAV.horas.has(m))}">${hhmmMin(m)}</button>`).join("")}</div></div>`:WAV.f&&DIAS.includes(diaDe(WAV.f))&&!fe?`<div class="empty">${esc(WAV.p)} no tiene alumnos ese día.</div>`:""}
+    ${l.length?`<div style="max-height:40vh;overflow:auto;border:1px solid var(--line,#ddd);border-radius:10px;padding:6px 8px;margin:6px 0">${l.map(x=>{const r=WAV.res[x.id];return `<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap;padding:4px 0;border-bottom:1px dashed var(--line,#e5e5e5)">
+      <input type="checkbox" data-wav="chk" data-id="${esc(x.id)}" ${WAV.no.has(x.id)?"":"checked"} ${WAV.env?"disabled":""}>
+      <span class="grow"><b>${esc(titulo(x.a.nombre))}</b> <span class="note">· ${x.ini.map(hhmmMin).join(", ")}</span></span>
+      ${x.cont.length>1?`<select data-wav="tel" data-id="${esc(x.id)}" style="font-size:13px">${x.cont.map(c=>`<option value="${c.tel}" ${c.tel===x.tel?"selected":""}>${fmtTel(c.tel)}${c.rel?" · "+esc(c.rel):""}</option>`).join("")}</select>`:x.tel?`<span class="note">${fmtTel(x.tel)}</span>`:`<span class="badge b-pend">sin móvil</span>`}
+      ${r?r.ok?`<span class="badge b-si">✓ enviado</span>`:`<span class="badge b-pend" title="${esc(r.err||"")}">✗ no enviado</span>`:""}</div>`}).join("")}</div>
+      <details style="margin:6px 0"><summary class="note">Ver el mensaje que recibirán</summary><p style="font-size:14px;background:var(--bg2,#f4f4f4);padding:8px;border-radius:8px">${ejemplo}</p></details>`:""}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+      ${WAV.env?`<span class="note">${WAV.env}</span>`:`<button class="btn primary" data-wav="enviar" ${sel.length?"":"disabled"}>Enviar a ${sel.length} familia${sel.length===1?"":"s"}</button>`}
+      <button class="btn" data-wav="cerrar">${WAV.fin?"Cerrar":"Cancelar"}</button></div>`}
+function abrirAvisoCancel(p,f){if(S.role!=="dir"){toast("Solo dirección");return}
+  Object.assign(WAV,{p:EQUIPO.includes(p)?p:EQUIPO[0],f:f&&f>=todayISO()?f:todayISO(),horas:new Set(),no:new Set(),tel:{},res:{},env:"",fin:false});
+  const old=document.getElementById("wav-ov");if(old)old.remove();
+  const ov=document.createElement("div");ov.id="wav-ov";ov.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9998;display:flex;align-items:center;justify-content:center;padding:16px";
+  ov.innerHTML=`<div class="wav-c" style="background:var(--surface,#fff);color:var(--ink,#222);border-radius:16px;max-width:620px;width:100%;max-height:92vh;overflow:auto;padding:18px;box-shadow:0 10px 30px rgba(0,0,0,.3)"></div>`;
+  document.body.appendChild(ov);wavPinta()}
+window.abrirAvisoCancel=abrirAvisoCancel;
+document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-wavopen]");if(!t)return;e.preventDefault();abrirAvisoCancel(t.dataset.wavopen,S.asF)});
+async function wavEnviar(){const l=wavLista().filter(x=>!WAV.no.has(x.id)&&String(x.tel||"").length===9);if(!l.length)return;
+  if(!confirm(`Se enviará el aviso de clase cancelada a ${l.length} familia${l.length===1?"":"s"} (${WAV.p}, ${fechaAviso(WAV.f)}). ¿Enviar?`))return;
+  const tok=await waToken();if(!tok){toast("No se ha podido comprobar tu sesión. Vuelve a entrar.");return}
+  let ok=0,ko=0;
+  for(const [i,x] of l.entries()){WAV.env=`Enviando ${i+1} de ${l.length}…`;wavPinta();
+    try{const r=await fetch(WA_API,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+tok},
+        body:JSON.stringify({tipo:"aviso_clase",tel:"34"+x.tel,p1:titulo(x.a.nombre||""),p2:fechaAviso(WAV.f),p3:x.ini.map(hhmmMin).join(" y "),p4:WAV.p,ref:{aid:x.id,rid:WAV.f+" "+WAV.p,tipo:"aviso"}})});
+      let j=null;try{j=await r.json()}catch(_){}
+      if(r.ok&&j&&j.ok){WAV.res[x.id]={ok:true};ok++}else{WAV.res[x.id]={ok:false,err:(j&&(j.detalle||j.error))||("HTTP "+r.status)};ko++}}
+    catch(e){WAV.res[x.id]={ok:false,err:String(e&&e.message||e)};ko++}}
+  WAV.env=`Enviados: ${ok}${ko?` · sin enviar: ${ko} (pasa el ratón por «✗» para ver el motivo; avísalos por el WhatsApp del centro)`:""}`;WAV.fin=true;wavPinta();
+  toast(ko?`Aviso enviado a ${ok}; ${ko} sin enviar`:`Aviso enviado a ${ok} familia${ok===1?"":"s"}`)}
+document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-wav]");if(!t||!document.getElementById("wav-ov"))return;const a=t.dataset.wav;
+  if(a==="cerrar"){document.getElementById("wav-ov").remove()}
+  else if(a==="hora"){const m=+t.dataset.m;WAV.horas.has(m)?WAV.horas.delete(m):WAV.horas.add(m);wavPinta()}
+  else if(a==="enviar"){e.preventDefault();wavEnviar()}});
+document.addEventListener("change",e=>{const t=e.target;if(!t||!document.getElementById("wav-ov")||!t.closest("#wav-ov"))return;
+  if(t.id==="wav-p"){WAV.p=t.value;WAV.horas=new Set();WAV.no=new Set();WAV.res={};WAV.env="";WAV.fin=false;wavPinta()}
+  else if(t.id==="wav-f"){WAV.f=t.value;WAV.horas=new Set();WAV.no=new Set();WAV.res={};WAV.env="";WAV.fin=false;wavPinta()}
+  else if(t.dataset.wav==="chk"){t.checked?WAV.no.delete(t.dataset.id):WAV.no.add(t.dataset.id);wavPinta()}
+  else if(t.dataset.wav==="tel"){WAV.tel[t.dataset.id]=t.value;wavPinta()}});
+
 /* ---------- acciones ---------- */
 async function guardarCaja(doc,errTxt){const cid=cajaId();setStatus("Guardando…");
   try{await S.db.doc("caja/"+cid).set({...doc,t:nowISO(),dia:todayISO(),por:quienSoy()});setStatus("Guardado");return cid}

@@ -622,11 +622,18 @@ async function recibosImagen(id,rids){const a=(typeof esPlus==="function"&&esPlu
   let y=0;ims.forEach((im,i)=>{x.drawImage(im,0,y);y+=im.height;if(i<ims.length-1){x.setLineDash([10,8]);x.strokeStyle="#888";x.beginPath();x.moveTo(10,y+G/2);x.lineTo(W-10,y+G/2);x.stroke();x.setLineDash([]);y+=G}});
   return new Promise(r=>cv.toBlob(b=>r(b),"image/png"))}
 window.recibosImagen=recibosImagen;
+/* 12/12/2026 (titular): desde la ficha, enviar por WhatsApp el ticket de uno o varios recibos, igual que al cobrar en la Caja */
+async function enviarRecibosWA(id,rids,tel){const a=(typeof esPlus==="function"&&esPlus()&&typeof PLUS!=="undefined"&&PLUS.m&&PLUS.m.get(id))||S.alumnos.get(id);if(!a)return;
+  tel=String(tel||"").replace(/\D/g,"").slice(-9);if(tel.length!==9){toast("Este alumno no tiene un móvil guardado: añádelo en su ficha");return}
+  const rs=(a.recibos||[]).filter(r=>r&&rids.includes(r.id));if(!rs.length)return;const pend=rs.filter(r=>r.estado!=="pagado"),tp=pend.reduce((x,r)=>x+(+r.importe||0),0);
+  const txt=`${rs.length===1?(rs[0].estado==="pagado"?"Justificante de pago":"Recibo"):"Recibos"} de ${titulo(a.nombre||"")}${tp>0.004?` · pendiente ${eur(Math.round(tp*100)/100)}`:""} · Althea Formación`;
+  await enviarTicketWA({nombre:a.nombre,recibos:rs.map(r=>({numero:r.numero,concepto:r.concepto,importe:+r.importe||0})),total:rs.reduce((x,r)=>x+(+r.importe||0),0),id:rs[0].id},tel,recibosImagen(id,rs.map(r=>r.id)),txt)}
+window.enviarRecibosWA=enviarRecibosWA;
 const esTactil=()=>{try{return matchMedia("(pointer:coarse)").matches}catch(_){return false}};
 /* 30/11/2026: en la tablet, «Compartir» solo deja elegir contactos guardados en la tablet: con un número nuevo salía «Sin resultados».
    Ahora: se copia la imagen del ticket (en el mismo toque, como pide Safari) y sale un botón que abre el chat de ESE número en
    WhatsApp; allí se mantiene pulsado el cuadro de mensaje → «Pegar» → enviar. Sigue la opción de compartir para contactos guardados. */
-function waTablet(c,tel,txt){const pBlob=ticketImagen(c);let copiado=false;
+function waTablet(c,tel,txt,blobP){const pBlob=blobP||ticketImagen(c);let copiado=false;
   const ov=document.createElement("div");ov.id="wa-ov";ov.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px";
   const telTxt=tel.replace(/(\d{3})(\d{3})(\d{3})/,"$1 $2 $3");
   const pinta=est=>{ov.innerHTML=`<div style="background:var(--surface,#fff);color:var(--ink,#222);border-radius:16px;max-width:440px;width:100%;padding:18px;box-shadow:0 10px 30px rgba(0,0,0,.3)">
@@ -642,10 +649,10 @@ function waTablet(c,tel,txt){const pBlob=ticketImagen(c);let copiado=false;
     ov.querySelector("#wa-share").onclick=async()=>{try{const b=await pBlob;const f=new File([b],"justificante.png",{type:"image/png"});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],text:txt});ov.remove()}else toast("Esta tablet no deja compartir la imagen.")}catch(e){if(!(e&&e.name==="AbortError"))toast("No se ha podido compartir.")}}};
   pinta("");document.body.appendChild(ov);
   try{navigator.clipboard.write([new ClipboardItem({"image/png":pBlob})]).then(()=>{copiado=true;if(ov.isConnected)pinta("ok")},()=>{if(ov.isConnected)pinta("no")})}catch(_){pinta("no")}}
-async function enviarTicketWA(c,tel){
-  const txt=`Justificante de pago de ${titulo(c.nombre||"")} · ${eur(+c.total)} · Althea Formación`;
-  if(esTactil()&&window.ClipboardItem){waTablet(c,tel,txt);return}
-  let blob=null;try{blob=await ticketImagen(c)}catch(e){console.error(e)}
+async function enviarTicketWA(c,tel,blobP,txtP){
+  const txt=txtP||`Justificante de pago de ${titulo(c.nombre||"")} · ${eur(+c.total)} · Althea Formación`;
+  if(esTactil()&&window.ClipboardItem){waTablet(c,tel,txt,blobP);return}
+  let blob=null;try{blob=await (blobP||ticketImagen(c))}catch(e){console.error(e)}
   const file=blob?new File([blob],`justificante-${(c.recibos||[]).map(r=>r.numero).filter(Boolean).join("-").replace(/[^A-Za-z0-9-]/g,"")||c.id}.png`,{type:"image/png"}):null;
   const abrirChat=t=>window.open(`https://wa.me/34${tel}${t?`?text=${encodeURIComponent(t)}`:""}`,"_blank","noopener");
   /* móvil o tablet: «Compartir» con la imagen (se elige WhatsApp y el contacto) */

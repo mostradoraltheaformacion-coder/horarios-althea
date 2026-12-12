@@ -398,7 +398,7 @@ details.fh{display:block}details.fh summary{cursor:pointer}
 </main>
 <div id="layer"></div>
 <script>window.__fbListo=new Promise(r=>{window.__fbResolver=r});window.__preListo=new Promise(r=>{window.__preResolver=r})</script>
-<script type="module" src="fb.js?v=12dic-v265"></script>
+<script type="module" src="fb.js?v=12dic-v266"></script>
 <script>
 const DIAS=["Lunes","Martes","Miércoles","Jueves","Viernes"];
 const HORAS=["10-11","11-12","3-4","4-5","5-6","6-7","7-8","8-9","9-10"];
@@ -1306,7 +1306,7 @@ function idPorNombre(n){n=n.replace(/\s+/g," ").trim().toUpperCase();for(const [
 
 
 /* ---------- vistas ---------- */
-const APP_VER="12dic-v265";
+const APP_VER="12dic-v266";
 /* Desplegables (<details>): la app vuelve a dibujar la pantalla cada vez que llegan datos, y se cerraban solos. Se recuerda lo que
    la usuaria abre o cierra (por el texto del título, sin números) y se respeta al volver a dibujar (08/11/2026). */
 const DET={};const detKey=d=>{const sm=d.querySelector("summary");return sm?sm.textContent.replace(/[\d.,€]+/g,"").replace(/\s+/g," ").trim().slice(0,60):""};
@@ -3250,7 +3250,7 @@ const relDe=(a,t)=>((a&&a.telRel)||{})[tel9(t)]||"";
    en contacts.google.com con la cuenta mostradoraltheaformacion@gmail.com, que el iPhone sincroniza. «Solo los nuevos»: los teléfonos que
    no estaban en la última descarga de este ordenador (localStorage althea.vcf). Un teléfono de hermanos va en un solo contacto. */
 function vcfContactos(soloNuevos){const hechos=(()=>{try{return JSON.parse(localStorage.getItem("althea.vcf")||"[]")}catch(_){return []}})(),H=new Set(hechos);
-  const m=new Map();for(const [,a] of sortedAlumnos()){if(!a||a.baja)continue;for(const c of contactosAl(a)){const x=m.get(c.tel)||{tel:c.tel,rels:new Set(),al:[]};if(c.rel)x.rels.add(c.rel);x.al.push(titulo(a.nombre));m.set(c.tel,x)}}
+  const m=new Map();for(const [,a] of sortedAlumnos()){if(!a||a.baja||esAntiguo(a))continue;/* solo los actuales: los de «Sin horario ni pendientes» no */for(const c of contactosAl(a)){const x=m.get(c.tel)||{tel:c.tel,rels:new Set(),al:[]};if(c.rel)x.rels.add(c.rel);x.al.push(titulo(a.nombre));m.set(c.tel,x)}}
   const l=[...m.values()].filter(x=>!soloNuevos||!H.has(x.tel));
   const esc1=t=>String(t).replace(/\\/g,"\\\\").replace(/([,;])/g,"\\$1").replace(/\n/g," ");
   const nomDe=x=>{const al=[...new Set(x.al)],rel=[...x.rels].filter(r=>!/alumn|propio|él|ella/i.test(r));const n=al.length>2?al.slice(0,2).join(", ")+" y más":al.join(" y ");return `${rel.length?rel[0].charAt(0).toUpperCase()+rel[0].slice(1)+" de ":""}${n} · Althea`};
@@ -5651,7 +5651,7 @@ function onLink(){
   if(S.esDir)arrancarDireccion(db);else arrancarCuenta(db,user);
 })();
 </script>
-<script src="gestion.js?v=12dic-v265"></script>
+<script src="gestion.js?v=12dic-v266"></script>
 
 
 </body></html>

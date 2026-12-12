@@ -636,25 +636,31 @@ const esTactil=()=>{try{return matchMedia("(pointer:coarse)").matches}catch(_){r
 /* 30/11/2026: en la tablet, «Compartir» solo deja elegir contactos guardados en la tablet: con un número nuevo salía «Sin resultados».
    Ahora: se copia la imagen del ticket (en el mismo toque, como pide Safari) y sale un botón que abre el chat de ESE número en
    WhatsApp; allí se mantiene pulsado el cuadro de mensaje → «Pegar» → enviar. Sigue la opción de compartir para contactos guardados. */
-function waTablet(c,tel,txt,blobP){const pBlob=blobP||ticketImagen(c);let copiado=false;
+/* 12/12/2026 (titular: «antes arrastraba el ticket»): en el ordenador y en la tablet, si el navegador deja compartir archivos,
+   la primera opción es «Compartir con WhatsApp»: el ticket va adjunto y solo se elige el contacto. Si el número no está en
+   los contactos, la segunda: copiar y abrir el chat de ese número. */
+function waTablet(c,tel,txt,blobP){const pBlob=blobP||ticketImagen(c);
+  const puedeComp=(()=>{try{return !!(navigator.canShare&&navigator.canShare({files:[new File([new Blob(["x"],{type:"image/png"})],"t.png",{type:"image/png"})]}))}catch(_){return false}})(),nomC=titulo(c.nombre||"");let copiado=false;
   const ov=document.createElement("div");ov.id="wa-ov";ov.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px";
   const telTxt=tel.replace(/(\d{3})(\d{3})(\d{3})/,"$1 $2 $3");
   const pinta=est=>{ov.innerHTML=`<div style="background:var(--surface,#fff);color:var(--ink,#222);border-radius:16px;max-width:440px;width:100%;padding:18px;box-shadow:0 10px 30px rgba(0,0,0,.3)">
       <h3 style="margin:0 0 8px">Enviar el justificante a ${esc(telTxt)}</h3>
-      <p style="margin:0 0 12px;font-size:15px">${est==="ok"?"✓ Imagen del ticket <b>copiada</b>.":est==="no"?"No se ha podido copiar la imagen: usa «Compartir» o envía solo el texto.":"Preparando la imagen…"}</p>
-      <ol style="margin:0 0 14px 18px;padding:0;font-size:15px;line-height:1.5"><li>Pulsa <b>«Abrir chat de WhatsApp»</b>.</li><li>En el chat, <b>mantén pulsado</b> el cuadro de escribir y elige <b>«Pegar»</b>.</li><li>Pulsa enviar.</li></ol>
+      ${puedeComp?`<p style="margin:0 0 10px;font-size:15px"><b>Opción 1 (adjunta el ticket solo):</b> pulsa «Compartir con WhatsApp», elige WhatsApp y busca el contacto (${esc(telTxt)}${nomC?" · "+esc(nomC):""}). El ticket ya va adjunto: solo pulsa enviar.</p>
+      <button class="btn primary" id="wa-share" style="font-size:16px;padding:12px;width:100%;margin-bottom:12px">Compartir con WhatsApp (ticket adjunto)</button>
+      <p style="margin:0 0 8px;font-size:14px"><b>Opción 2 (si el número no está en los contactos):</b> ${est==="ok"?"el ticket está <b>copiado</b>":est==="no"?"no se ha podido copiar el ticket":"copiando el ticket…"}; abre el chat y pega (Ctrl+V, o mantén pulsado → Pegar).</p>`
+      :`<p style="margin:0 0 12px;font-size:15px">${est==="ok"?"✓ Imagen del ticket <b>copiada</b>.":est==="no"?"No se ha podido copiar la imagen: envía solo el texto.":"Preparando la imagen…"}</p>
+      <ol style="margin:0 0 14px 18px;padding:0;font-size:15px;line-height:1.5"><li>Pulsa <b>«Abrir chat de WhatsApp»</b>.</li><li>En el chat, pega el ticket (<b>Ctrl+V</b>, o mantén pulsado el cuadro de escribir → <b>«Pegar»</b>).</li><li>Pulsa enviar.</li></ol>`}
       <div style="display:flex;flex-direction:column;gap:8px">
-        <a class="btn primary" style="text-align:center;font-size:16px;padding:12px" href="https://wa.me/34${tel}${est==="no"?`?text=${encodeURIComponent(txt)}`:""}" target="_blank" rel="noopener" id="wa-abrir">Abrir chat de WhatsApp (${esc(telTxt)})</a>
-        <button class="btn" id="wa-share">Compartir la imagen (si está en los contactos de la tablet)</button>
+        <a class="btn ${puedeComp?"":"primary"}" style="text-align:center;font-size:16px;padding:12px" href="https://wa.me/34${tel}${est==="no"?`?text=${encodeURIComponent(txt)}`:""}" target="_blank" rel="noopener" id="wa-abrir">Abrir chat de WhatsApp (${esc(telTxt)})</a>
         <button class="btn" id="wa-cerrar">Cerrar</button></div></div>`;
     ov.querySelector("#wa-cerrar").onclick=()=>ov.remove();
     ov.querySelector("#wa-abrir").addEventListener("click",()=>setTimeout(()=>ov.remove(),800));
-    ov.querySelector("#wa-share").onclick=async()=>{try{const b=await pBlob;const f=new File([b],"justificante.png",{type:"image/png"});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],text:txt});ov.remove()}else toast("Esta tablet no deja compartir la imagen.")}catch(e){if(!(e&&e.name==="AbortError"))toast("No se ha podido compartir.")}}};
+    const sb=ov.querySelector("#wa-share");if(sb)sb.onclick=async()=>{try{const b=await pBlob;const f=new File([b],"justificante.png",{type:"image/png"});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],text:txt});ov.remove()}else toast("Esta tablet no deja compartir la imagen.")}catch(e){if(!(e&&e.name==="AbortError"))toast("No se ha podido compartir.")}}};
   pinta("");document.body.appendChild(ov);
   try{navigator.clipboard.write([new ClipboardItem({"image/png":pBlob})]).then(()=>{copiado=true;if(ov.isConnected)pinta("ok")},()=>{if(ov.isConnected)pinta("no")})}catch(_){pinta("no")}}
 async function enviarTicketWA(c,tel,blobP,txtP){
   const txt=txtP||`Justificante de pago de ${titulo(c.nombre||"")} · ${eur(+c.total)} · Althea Formación`;
-  if(esTactil()&&window.ClipboardItem){waTablet(c,tel,txt,blobP);return}
+  if(window.ClipboardItem||navigator.canShare){waTablet(c,tel,txt,blobP);return}
   let blob=null;try{blob=await (blobP||ticketImagen(c))}catch(e){console.error(e)}
   const file=blob?new File([blob],`justificante-${(c.recibos||[]).map(r=>r.numero).filter(Boolean).join("-").replace(/[^A-Za-z0-9-]/g,"")||c.id}.png`,{type:"image/png"}):null;
   const abrirChat=t=>window.open(`https://wa.me/34${tel}${t?`?text=${encodeURIComponent(t)}`:""}`,"_blank","noopener");

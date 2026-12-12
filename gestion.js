@@ -590,7 +590,7 @@ async function ticketImagen(c){
   const raya=()=>{y+=4;x.fillStyle="#999";x.fillRect(P,y,W-2*P,1);x.fillStyle="#000";y+=8};
   const af=await tkCargarImg(typeof LOGO_AF==="string"?LOGO_AF:null),lg=await tkCargarImg(typeof LOGO==="string"?LOGO:null);
   if(af){const w=130,h=af.height*w/af.width;x.drawImage(af,(W-w)/2,y,w,h);y+=h+6}
-  titulo("Justificante de pago");
+  titulo(c.tkTitulo||"Justificante de pago");
   const y0=y,nums=(c.recibos||[]).map(r=>r.numero).filter(Boolean);
   txt(EMISOR.nombre,19,{b:1,w:330});txt(EMISOR.dir,19,{w:330});txt(EMISOR.cp,19,{w:330});txt("NIF: "+EMISOR.nif,19,{w:330});const y1=y;
   y=y0;const xr=W-P-150;for(const l of [...(nums.length?["Recibo nº",...nums]:[]),"Fecha:",fmtFecha(c.dia).replace(/\/(\d\d)$/,"/20$1"),horaC(c)])txt(l,19,{x:xr,w:150});y=Math.max(y,y1);
@@ -599,14 +599,29 @@ async function ticketImagen(c){
   for(const r of c.recibos||[]){const y2=y;txt(r.concepto||"Recibo",19,{w:W-2*P-110});const y3=y;y=y2;txt(eur(+r.importe),19,{r:1});y=Math.max(y,y3)}
   raya();txt("Total: "+eur(+c.total),34,{b:1});raya();
   txt(EXENTO_IVA,16,{i:1});
-  titulo("Detalles de pago");txt("Forma de pago: "+formaTxt(c.forma),19);
-  if(c.forma==="efectivo"&&c.entregado!=null)txt(`Entregado: ${eur(+c.entregado)} · Cambio: ${eur(+c.cambio||0)}`,19);
-  txt("Atendido por: "+(c.quien||c.por||""),19);if(c.anulado)txt("COBRO ANULADO",19,{b:1});
-  if(cajaPrueba())txt("Justificante de pago. La factura la emite el centro aparte.",16,{i:1});
+  /* 12/12/2026: recibos impresos desde la ficha: recuadro «PAGADO» con la fecha de pago o «PENDIENTE DE PAGO» */
+  const sello=t=>{y+=4;F(30,1);const h=46;x.lineWidth=3;x.strokeRect(P,y,W-2*P,h);x.fillText(t,(W-x.measureText(t).width)/2,y+8);y+=h+8};
+  if(c.tkPend){titulo("Estado");sello("PENDIENTE DE PAGO")}
+  else{titulo("Detalles de pago");if(c.tkPago!=null){sello("PAGADO");txt("Fecha de pago: "+(c.tkPago?fmtFecha(c.tkPago):"—"),19)}
+    if(c.forma)txt("Forma de pago: "+formaTxt(c.forma),19);
+    if(c.forma==="efectivo"&&c.entregado!=null)txt(`Entregado: ${eur(+c.entregado)} · Cambio: ${eur(+c.cambio||0)}`,19);
+    if(c.quien||c.por)txt("Atendido por: "+(c.quien||c.por||""),19);if(c.anulado)txt("COBRO ANULADO",19,{b:1})}
+  if(cajaPrueba())txt(`${c.tkPend?"Recibo":"Justificante de pago"}. La factura la emite el centro aparte.`,16,{i:1});
   if(lg){y+=12;const w=260,h=lg.height*w/lg.width;x.drawImage(lg,(W-w)/2,y,w,h);y+=h}
   y+=P;const out=document.createElement("canvas");out.width=W;out.height=y;out.getContext("2d").drawImage(cv,0,0);
   return new Promise(r=>out.toBlob(b=>r(b),"image/png"));
 }
+/* 12/12/2026 (titular): imagen de tickets de recibos (pagados o pendientes) para enviarla por WhatsApp desde «Imprimir recibos» */
+function reciboTicketC(a,r){const pag=r.estado==="pagado",l=Array.isArray(r.lineas)&&r.lineas.length?r.lineas:[{txt:r.concepto||r.curso||"Recibo",imp:+r.importe||0}];
+  return {nombre:a.nombre,recibos:l.map((x,i)=>({numero:i?"":r.numero||"",concepto:x.txt,importe:+x.imp||0})),total:+r.importe||0,dia:String(r.emitido||"").slice(0,10),hora:" ",
+    forma:pag?r.forma||"":"",quien:pag&&r.caja&&r.caja.por||"",tkTitulo:pag?"Justificante de pago":"Recibo",tkPend:!pag,tkPago:pag?String(r.pagado||(r.caja&&r.caja.t)||"").slice(0,10):null}}
+async function recibosImagen(id,rids){const a=(typeof esPlus==="function"&&esPlus()&&typeof PLUS!=="undefined"&&PLUS.m&&PLUS.m.get(id))||S.alumnos.get(id);if(!a)return null;
+  const rs=(a.recibos||[]).filter(r=>r&&rids.includes(r.id));const bl=[];for(const r of rs)bl.push(await ticketImagen(reciboTicketC(a,r)));
+  const ims=await Promise.all(bl.filter(Boolean).map(b=>createImageBitmap(b)));if(!ims.length)return null;
+  const W=560,G=24,H=ims.reduce((s,i)=>s+i.height,0)+G*(ims.length-1),cv=document.createElement("canvas");cv.width=W;cv.height=H;const x=cv.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,W,H);
+  let y=0;ims.forEach((im,i)=>{x.drawImage(im,0,y);y+=im.height;if(i<ims.length-1){x.setLineDash([10,8]);x.strokeStyle="#888";x.beginPath();x.moveTo(10,y+G/2);x.lineTo(W-10,y+G/2);x.stroke();x.setLineDash([]);y+=G}});
+  return new Promise(r=>cv.toBlob(b=>r(b),"image/png"))}
+window.recibosImagen=recibosImagen;
 const esTactil=()=>{try{return matchMedia("(pointer:coarse)").matches}catch(_){return false}};
 /* 30/11/2026: en la tablet, «Compartir» solo deja elegir contactos guardados en la tablet: con un número nuevo salía «Sin resultados».
    Ahora: se copia la imagen del ticket (en el mismo toque, como pide Safari) y sale un botón que abre el chat de ESE número en

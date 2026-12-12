@@ -398,7 +398,7 @@ details.fh{display:block}details.fh summary{cursor:pointer}
 </main>
 <div id="layer"></div>
 <script>window.__fbListo=new Promise(r=>{window.__fbResolver=r});window.__preListo=new Promise(r=>{window.__preResolver=r})</script>
-<script type="module" src="fb.js?v=12dic-v258"></script>
+<script type="module" src="fb.js?v=12dic-v259"></script>
 <script>
 const DIAS=["Lunes","Martes","Miércoles","Jueves","Viernes"];
 const HORAS=["10-11","11-12","3-4","4-5","5-6","6-7","7-8","8-9","9-10"];
@@ -1306,7 +1306,7 @@ function idPorNombre(n){n=n.replace(/\s+/g," ").trim().toUpperCase();for(const [
 
 
 /* ---------- vistas ---------- */
-const APP_VER="12dic-v258";
+const APP_VER="12dic-v259";
 /* Desplegables (<details>): la app vuelve a dibujar la pantalla cada vez que llegan datos, y se cerraban solos. Se recuerda lo que
    la usuaria abre o cierra (por el texto del título, sin números) y se respeta al volver a dibujar (08/11/2026). */
 const DET={};const detKey=d=>{const sm=d.querySelector("summary");return sm?sm.textContent.replace(/[\d.,€]+/g,"").replace(/\s+/g," ").trim().slice(0,60):""};
@@ -4368,7 +4368,7 @@ function btnCobrar(id,a){if(!esMos()||S.pv||!id||String(id).startsWith("tok:")||
 /* 12/12/2026 (titular): imprimir los recibos de un alumno desde su ficha (dirección, mostrador y Ainea). Pendientes marcados como
    «PENDIENTE DE PAGO»; pagados con «PAGADO» y la fecha (y forma) del pago. En la página se eligen cuáles (todos, pendientes, pagados o uno a uno). */
 const btnImpRec=(id,a)=>a&&(a.recibos||[]).some(r=>r&&r.estado!=="anulado")?`<button class="btn small" data-act="recprint" data-id="${esc(id)}" title="Imprimir o guardar en PDF sus recibos">Imprimir recibos</button>`:"";
-function imprimirRecibos(a){if(!a)return;const E=typeof faEmisor==="function"?faEmisor():{comercial:"Althea Formación",nombre:"",nif:"",dir:"",cp:"",pob:""},e=x=>esc(x==null?"":String(x));
+function imprimirRecibos(a,aid){if(!a)return;const E=typeof faEmisor==="function"?faEmisor():{comercial:"Althea Formación",nombre:"",nif:"",dir:"",cp:"",pob:""},e=x=>esc(x==null?"":String(x));
   const rs=[...(a.recibos||[])].filter(r=>r&&r.estado!=="anulado").sort((x,y)=>String(y.emitido||"").localeCompare(String(x.emitido||"")));
   const fPago=r=>String(r.pagado||(r.caja&&r.caja.t)||"").slice(0,10);
   const blk=(r,i)=>{const pag=r.estado==="pagado",lin=Array.isArray(r.lineas)&&r.lineas.length>1?r.lineas:null;
@@ -4386,7 +4386,7 @@ function imprimirRecibos(a){if(!a)return;const E=typeof faEmisor==="function"?fa
       ${typeof cajaPrueba==="function"&&cajaPrueba()?`<div class="tkx" style="margin-top:4px">${pag?"Justificante de pago":"Recibo"}. La factura la emite el centro aparte.</div>`:""}
       ${typeof LOGO==="string"?`<div style="text-align:center;margin-top:6px"><img src="${LOGO}" alt="" style="width:38mm"></div>`:`<div style="text-align:center">¡Gracias!</div>`}</div>`;
     const lt=`${r.numero?r.numero+" · ":""}${r.concepto||r.curso||"Recibo"} · ${eur(+r.importe||0)} · ${pag?"Pagado"+(fPago(r)?" el "+fmtFecha(fPago(r)):"")+(r.forma?" ("+r.forma+")":""):"PENDIENTE DE PAGO"}`;
-    return `<section class="rec ${pag?"pag":"pend"}" data-i="${i}" data-t="${e(lt)}" data-imp="${+r.importe||0}"><label class="sel"><input type="checkbox" checked data-i="${i}"> Imprimir este</label>${tk}<div class="folio">
+    return `<section class="rec ${pag?"pag":"pend"}" data-i="${i}" data-r="${e(r.id||"")}" data-t="${e(lt)}" data-imp="${+r.importe||0}"><label class="sel"><input type="checkbox" checked data-i="${i}"> Imprimir este</label>${tk}<div class="folio">
       <div class="cab"><div><b>${e(E.comercial||"Althea Formación")}</b><br>${e(E.nombre)}${E.nif?" · NIF "+e(E.nif):""}<br>${e(E.dir)}${E.cp||E.pob?" · "+e(E.cp)+" "+e(E.pob):""}</div>
         <div class="der"><div class="tit">RECIBO</div><div>Nº <b>${e(r.numero||"—")}</b></div><div>Fecha: ${fmtFecha(String(r.emitido||"").slice(0,10))}</div></div></div>
       <div class="al">Alumno/a: <b>${e(titulo(a.nombre))}</b></div>
@@ -4416,7 +4416,8 @@ function imprimirRecibos(a){if(!a)return;const E=typeof faEmisor==="function"?fa
   </style><style id="pg">@media print{@page{margin:0}}</style></head><body class="mtk${typeof anchoTk==="function"&&anchoTk()==="58"?" w58":""}"><div class="barra"><b style="margin-right:auto">${e(titulo(a.nombre))} · ${rs.length} recibo${rs.length===1?"":"s"}${nP?` · ${nP} pendiente${nP===1?"":"s"} (${eur(Math.round(tP*100)/100)})`:" · al día"}</b>
     <button data-f="mtk" class="fmt">Ticket</button><button data-f="mfo" class="fmt">Folio</button><span style="width:10px"></span><button data-f="todos">Todos</button><button data-f="pend">Solo pendientes</button><button data-f="pag">Solo pagados</button><button class="pri" data-f="imp">Imprimir / PDF</button>
     <span style="flex-basis:100%;height:0"></span><span>WhatsApp a</span>${tels.length?`<select id="watel">${tels.map(c=>`<option value="${e(c.tel)}">${e(c.tel)}${c.rel?" · "+e(c.rel):""}${c.pag?" · paga":""}</option>`).join("")}<option value="">Otro número…</option></select>`:""}<input id="watel2" type="tel" placeholder="Móvil" style="font:inherit;padding:5px 8px;border:1px solid #bbb;border-radius:8px;width:120px;${tels.length?"display:none":""}">
-    <button data-f="wa" style="background:#1f8f4e;color:#fff;border-color:#1f8f4e">Enviar por WhatsApp</button><span style="font-size:12px;color:#666">Manda la lista de los recibos marcados. Para mandar el PDF: «Imprimir / PDF» → Guardar como PDF y adjúntalo en el chat.</span></div>
+    <button data-f="wa" style="background:#1f8f4e;color:#fff;border-color:#1f8f4e">Enviar por WhatsApp</button><span style="font-size:12px;color:#666">Copia la imagen de los tickets marcados y abre el chat: allí se pega (Ctrl+V, o mantener pulsado → Pegar).</span>
+    <div id="wapaso" style="flex-basis:100%;display:none;background:#eaf6ee;border:1px solid #1f8f4e;border-radius:8px;padding:10px"></div></div>
     ${rs.map(blk).join("")||"<p>Sin recibos.</p>"}
   <script>(function(){var secs=[].slice.call(document.querySelectorAll(".rec"));function sync(){secs.forEach(function(s){var c=s.querySelector("input");s.classList.toggle("noimp",!c.checked)})}
     document.addEventListener("change",function(ev){if(ev.target.matches(".sel input"))sync();if(ev.target.id==="watel"){var t2=document.getElementById("watel2");if(t2)t2.style.display=ev.target.value?"none":""}});
@@ -4429,7 +4430,15 @@ function imprimirRecibos(a){if(!a)return;const E=typeof faEmisor==="function"?fa
         var pend=m.filter(function(s){return s.classList.contains("pend")}).reduce(function(x,s){return x+(+s.getAttribute("data-imp")||0)},0);
         var txt="Hola, te mandamos "+(m.length===1?"el recibo":"los recibos")+" de "+${JSON.stringify(nom)}+" en Althea Formación:\\n"+m.map(function(s){return "• "+s.getAttribute("data-t")}).join("\\n")+
           (pend>0.004?"\\n\\nPendiente de pago: "+pend.toFixed(2).replace(".",",")+" €. Puedes pagarlo en recepción (tarjeta, Bizum o efectivo). Gracias.":"\\n\\nGracias.");
-        window.open("https://wa.me/34"+tel+"?text="+encodeURIComponent(txt),"_blank");return}secs.forEach(function(s){var c=s.querySelector("input");c.checked=f==="todos"||(f==="pend"?s.classList.contains("pend"):s.classList.contains("pag"))});sync()});sync()})();<\/script></body></html>`;
+        var chat="https://wa.me/34"+tel,box=document.getElementById("wapaso"),tt=tel.replace(/(\\d{3})(\\d{3})(\\d{3})/,"$1 $2 $3");
+        var pinta=function(ok){box.style.display="block";box.innerHTML=(ok?"<b>✓ Imagen de "+(m.length===1?"el ticket":"los tickets")+" copiada.</b> ":"<b>No se ha podido copiar la imagen.</b> ")+
+          "1) Pulsa <a href='"+chat+"' target='_blank' rel='noopener' style='font-weight:700;color:#1f8f4e'>Abrir chat de WhatsApp ("+tt+")</a>. 2) "+(ok?"Pega la imagen (Ctrl+V; en la tablet, mantén pulsado el cuadro de escribir → Pegar) y envía.":"Envía el texto.")+
+          " · <a href='"+chat+"?text="+encodeURIComponent(txt)+"' target='_blank' rel='noopener'>o enviar solo el texto</a>"};
+        var ids=m.map(function(s){return s.getAttribute("data-r")}),op=window.opener;
+        if(!op||!op.recibosImagen||!window.ClipboardItem||!navigator.clipboard||!navigator.clipboard.write){pinta(false);return}
+        box.style.display="block";box.textContent="Preparando la imagen…";
+        try{navigator.clipboard.write([new ClipboardItem({"image/png":op.recibosImagen(${JSON.stringify(aid)},ids).then(function(b){if(!b)throw new Error("sin imagen");return b})})]).then(function(){pinta(true)},function(){pinta(false)})}catch(er){pinta(false)}
+        return}secs.forEach(function(s){var c=s.querySelector("input");c.checked=f==="todos"||(f==="pend"?s.classList.contains("pend"):s.classList.contains("pag"))});sync()});sync()})();<\/script></body></html>`;
   const w=window.open("","_blank");if(!w){toast("El navegador ha bloqueado la ventana: permite las ventanas emergentes para esta web.");return}w.document.open();w.document.write(html);w.document.close()}
 function vRecibosLectura(a,id){if(!a)return "";const r=[...(a.recibos||[])].filter(x=>x&&x.estado!=="anulado").sort((x,y)=>(x.estado==="pagado")-(y.estado==="pagado")||String(y.emitido).localeCompare(String(x.emitido)));
   const pend=r.filter(x=>x.estado!=="pagado"),tp=pend.reduce((s,x)=>s+(+x.importe||0),0);
@@ -4791,7 +4800,7 @@ document.addEventListener("click",async e=>{
   if(t.matches("nav button")){S.view=t.dataset.v;render();return}
   const act=t.dataset.act, id=t.dataset.id, a=id&&S.alumnos.get(id);
   if(S.ro&&EDITA.has(act))return;
-  if(act==="recprint"){e.preventDefault();const al=(esPlus()&&typeof PLUS!=="undefined"&&PLUS.m&&PLUS.m.get(id))||a;imprimirRecibos(al);return}
+  if(act==="recprint"){e.preventDefault();const al=(esPlus()&&typeof PLUS!=="undefined"&&PLUS.m&&PLUS.m.get(id))||a;imprimirRecibos(al,id);return}
   if(act==="acctab"){S.accTab=t.dataset.t==="ya"?"ya":"sin";render();return}
   if(act==="acccopiar"&&a){const c=credAl(a);if(!c)return;const txt=mensajeAccesoC(c);
     try{await navigator.clipboard.writeText(txt);toast("Mensaje copiado: pégalo en un WhatsApp o un correo")}
@@ -5613,7 +5622,7 @@ function onLink(){
   if(S.esDir)arrancarDireccion(db);else arrancarCuenta(db,user);
 })();
 </script>
-<script src="gestion.js?v=12dic-v258"></script>
+<script src="gestion.js?v=12dic-v259"></script>
 
 
 </body></html>

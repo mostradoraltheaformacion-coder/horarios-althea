@@ -1215,7 +1215,8 @@ function cuadreTarjetaDias(){const AC=argosCajaDias(),dias=Object.keys(AC).sort(
     /* sin PDF: la liquidación es el primer día con abonos TPV después de d; cubre desde la anterior hasta el día antes */
     const fv=fvs.find(f=>f>d);if(!fv)return {d,modo:"espera",tA,nA:ar.length,ok:null};
     const ant=fvs.filter(f=>f<fv).pop(),d0=ant||sumaDias(fv,-1),d1=sumaDias(fv,-1),cub=[];for(let x=d0;x<=d1;x=sumaDias(x,1))cub.push(x);
-    const falta=cub.filter(x=>!AC[x]&&diaDe(x)!=="Domingo"),tB=r2(tpvs.filter(m=>m.fv===fv).reduce((s,m)=>s+m.importe,0));
+    /* 13/12/2026 (titular): sábados, domingos y festivos no hay caja (el centro cierra): no se piden */
+    const falta=cub.filter(x=>!AC[x]&&!["Sábado","Domingo"].includes(diaDe(x))&&!(typeof festivoDe==="function"&&festivoDe(x))),tB=r2(tpvs.filter(m=>m.fv===fv).reduce((s,m)=>s+m.importe,0));
     const tAw=r2(cub.reduce((s,x)=>s+(AC[x]?AC[x].f.filter(y=>esTarj(y.fp)).reduce((t,y)=>t+y.imp,0):0),0));
     return {d,modo:"total",tA,nA:ar.length,fv,cub,falta,tB,tAw,ok:falta.length?null:Math.abs(tB-tAw)<0.01}})}
 /* 14/11/2026 (titular: «no logro localizarlos»): para cada cobro con tarjeta que está en el banco y no en la caja de Argos de ese

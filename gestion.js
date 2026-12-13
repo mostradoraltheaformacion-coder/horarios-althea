@@ -2172,7 +2172,7 @@ document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.c
    Abre el WhatsApp del centro o el programa de correo con el mensaje escrito (no hace falta adjuntar nada: lo ven con su usuario).
    Su correo y su móvil se guardan en config/banco.aseContacto. */
 /* 13/12/2026 (titular): A3 Asesores · fiscal y contable: isabel@a3asesores.es · laboral (nóminas): laboral@a3asesores.es */
-const ASE_MAIL="isabel@a3asesores.es";/* el aviso solo va a Isabel: lo laboral no se avisa desde aquí */
+const ASE_MAIL="isabel@a3asesores.es",ASE_TELS=["671089695","666808382"];/* el aviso solo va a Isabel: lo laboral no se avisa desde aquí */
 const aseCont=()=>(GB.cfg&&GB.cfg.aseContacto)||{};
 const aseUrl=()=>{const o=location.origin||"";return /^https?:\/\//.test(o)&&!/localhost|127\.0\.0\.1/.test(o)?o+"/":"https://horarios.altheaformacion.com/"};
 function aseAvisoTxt(mes){const tri=trimDe(mes),ms=mesesTrim(tri),env=GB.ase||{},todo=ms.every(m=>env[m]||m===mes),nt=+tri.slice(6),anio=tri.slice(0,4);
@@ -2187,12 +2187,13 @@ function aseAvisar(mes){const c=aseCont(),tx=aseAvisoTxt(mes),old=document.getEl
     <label class="f">Mensaje<textarea id="aseav-txt" rows="5" style="width:100%">${esc(tx.cuerpo)}</textarea></label>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">
       <label class="f" style="flex:1 1 200px">Correo de la asesoría<input id="aseav-mail" type="email" value="${esc(c.email||ASE_MAIL)}" placeholder="asesoria@…"></label>
-      <label class="f" style="flex:1 1 140px">Su WhatsApp<input id="aseav-tel" type="tel" inputmode="tel" value="${esc(c.tel||"")}" placeholder="6XX XXX XXX"></label></div>
+      <label class="f" style="flex:1 1 140px">Su WhatsApp<input id="aseav-tel" type="tel" inputmode="tel" value="${esc(c.tel||ASE_TELS[0])}" placeholder="6XX XXX XXX"><span style="display:flex;gap:4px;margin-top:4px">${ASE_TELS.map(t=>`<button type="button" class="btn small" data-aseavtel="${t}">${t.replace(/(\d{3})(\d{3})(\d{3})/,"$1 $2 $3")}</button>`).join("")}</span></label></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <button class="btn primary" data-aseavgo="wa">Avisar por WhatsApp</button><button class="btn primary" data-aseavgo="mail">Avisar por Gmail</button>
       <button class="btn" data-aseavgo="cerrar">Ahora no</button></div>
     <p class="note" style="margin:8px 0 0">WhatsApp se abre en el chat de la asesoría con el mensaje escrito (desde el WhatsApp del centro): solo hay que pulsar enviar. El correo se abre en Gmail (en la cuenta de Gmail que tengas abierta en este navegador) con todo escrito: solo hay que pulsar Enviar.</p></div>`;
   ov.dataset.asunto=tx.asunto;document.body.appendChild(ov)}
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-aseavtel]");if(!b)return;e.preventDefault();const i=$("#aseav-tel");if(i)i.value=b.dataset.aseavtel});
 document.addEventListener("click",async e=>{const a=e.target.closest&&e.target.closest("[data-aseav]");if(a&&S.role==="dir"){e.preventDefault();aseAvisar(a.dataset.aseav);return}
   const t=e.target.closest&&e.target.closest("[data-aseavgo]");if(!t)return;const ov=document.getElementById("aseav-ov");if(!ov)return;e.preventDefault();const k=t.dataset.aseavgo;
   if(k==="cerrar"){ov.remove();return}

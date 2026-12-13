@@ -1268,8 +1268,10 @@ function vCuadreTarjeta(){const L=cuadreTarjetaDias();if(!L.length)return "";con
       :x.ok?`<span class="badge b-si">Cuadra</span> <span class="note">${eur(x.tA)} · liquidación del ${fmtFecha(x.fv)}${x.cub.length>1?` (${x.cub.map(fmtFecha).join(" + ")})`:""}</span>`
       :`<span class="badge b-no">Descuadre</span> <span class="note">liquidación del ${fmtFecha(x.fv)}: banco ${eur(x.tB)} · Argos ${eur(x.tAw)}${x.cub.length>1?` (${x.cub.map(fmtFecha).join(" + ")})`:""} · diferencia <b>${eur(r2(x.tB-x.tAw))}</b>. Sube el PDF de esa liquidación para ver qué operación es.</span>`);
   return `<details class="aviso ${mal.length?"pend":"info"}" style="display:block;margin-bottom:10px" ${ACJ.ver||mal.length?"open":""} data-gcdet="acj"><summary><b>Cuadre de tarjeta con la caja de Argos:</b> ${mal.length?`<span style="color:var(--bad)">${mal.length} día${mal.length===1?"":"s"} con descuadre</span>`:"todo cuadra"} · ${L.length} día${L.length===1?"":"s"} subido${L.length===1?"":"s"}</summary>
-    ${[...L].reverse().slice(0,ACJ.todos?400:14).map(x=>`<div class="row" style="flex-wrap:wrap;gap:6px;align-items:flex-start"><span style="min-width:92px"><b>${diaDe(x.d).slice(0,3)} ${fmtFecha(x.d)}</b></span><span class="grow" style="white-space:normal">${txt(x)}</span></div>`).join("")}
-    ${L.length>14&&!ACJ.todos?`<a href="#" data-gb="acjtodos" class="note">Ver todos los días</a>`:""}</details>`}
+    ${(()=>{/* 13/12/2026 (titular): por defecto solo lo que pide atención (descuadres, cajas sin subir, liquidaciones que no han llegado); los días que cuadran, ocultos */
+      const vis=[...L].reverse().filter(x=>ACJ.todos||x.ok!==true),nOk=L.filter(x=>x.ok===true).length;
+      return (vis.length?"":`<div class="note" style="padding:4px 0">✓ No hay nada que revisar: los ${nOk} días cuadran.</div>`)+vis.slice(0,ACJ.todos?400:60).map(x=>`<div class="row" style="flex-wrap:wrap;gap:6px;align-items:flex-start"><span style="min-width:92px"><b>${diaDe(x.d).slice(0,3)} ${fmtFecha(x.d)}</b></span><span class="grow" style="white-space:normal">${txt(x)}</span></div>`).join("")+
+      (nOk?`<a href="#" data-gb="acjtodos" class="note">${ACJ.todos?"Ocultar los días que cuadran":`Ver también los ${nOk} días que cuadran`}</a>`:"")})()}</details>`}
 async function gbLeerArchivos(files){
   try{await cargarJs(XLSXJS)}catch(_){GB.imp={err:"No se ha podido cargar el lector de Excel. Comprueba la conexión y vuelve a intentarlo."};render();return}
   const ya=new Set(movsTodos().map(m=>m.id)),reglas=(GB.cfg&&GB.cfg.reglas)||{},res=[];
@@ -1362,7 +1364,7 @@ document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.c
     const tel=pr?prompt("Teléfono (opcional, para reconocerle si vuelve):",""):"";if(tel===null)return;
     const v={sinAl:pr?"prueba":"otro",nom:String(nom).trim().slice(0,80),tel:digitos(tel||"").slice(-9),nota:String(m.obs||"").slice(0,140),t:nowISO(),por:quienSoy()};
     try{await S.db.doc("banco/"+mes).update({["movs."+id+".enl"]:v});m.enl=v;GB.enl=null;render();toast(pr?"Apuntada como clase de prueba":"Apuntado como ingreso sin alumno")}catch(e){console.error(e);toast("No se ha podido guardar.")}}
-  else if(act==="acjtodos"){ACJ.todos=true;render()}
+  else if(act==="acjtodos"){ACJ.todos=!ACJ.todos;render()}
   else if(act==="nodeduc"){const [mes,id]=t.dataset.k.split("|");await gbCambiarCat(mes,id,"nodeduc")}
   else if(act==="nota"){const [mes,id]=t.dataset.k.split("|"),d=GB.docs.find(x=>x.id===mes),m=d&&d.movs[id];if(!m)return;const v=prompt("Nota del movimiento",m.nota||"");if(v===null)return;
     try{await S.db.doc("banco/"+mes).update({["movs."+id+".nota"]:String(v).slice(0,140)});m.nota=String(v).slice(0,140);render()}catch(_){toast("No se ha podido guardar la nota.")}}

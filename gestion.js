@@ -1577,7 +1577,7 @@ const difDias=(a,b)=>Math.abs((new Date(a+"T12:00:00")-new Date(b+"T12:00:00"))/
 function buscarMov(c,usados){
   const todos=movsTodos().filter(m=>!esCaja(m)||c.slot==="doc"),conocidas=new Set(todos.map(m=>m.cuenta)),cuentas=c.ibans.map(i=>i.slice(-4)).filter(x=>conocidas.has(x));
   /* 14/11/2026: el hueco de la factura cuenta como libre si la que hay no lleva el NIF y la nueva sí (la sustituye) */
-  const libre=m=>{if(c.slot!=="doc")return !m.just;const d=docsMov(m).d;return !d||(!!d.sinNif&&!c.sinNif)};
+  const libre=m=>{if(c._ocup)return true;if(c.slot!=="doc")return !m.just;const d=docsMov(m).d;return !d||(!!d.sinNif&&!c.sinNif)};
   /* TC1: el cargo de la Seguridad Social por el líquido total, entre 0 y 60 días después de la fecha del recibo */
   if(c.tipo==="TC1"){const f0=c.fechas[0]||"";const l=todos.filter(m=>!usados.has(m.id)&&m.importe<0&&c.importe!=null&&Math.abs(-m.importe-c.importe)<0.005&&(m.cat==="ssemp"||/TGSS|SEGURIDAD SOCIAL/i.test(m.concepto))&&(!f0||(m.fv>=f0&&difDias(m.fv,f0)<=60)));
     const o=l.filter(libre).sort((a,b)=>String(a.fv).localeCompare(String(b.fv)));if(o.length)c.seguro=o.length===1;return o[0]||l[0]||null}
@@ -1635,6 +1635,9 @@ async function gbSubirJustificantes(files){
           await S.db.doc("nominas/"+key).set(rec);const ix=NM.docs.findIndex(d=>d.id===key);if(ix>=0)NM.docs[ix]={id:key,...rec};else NM.docs.push({id:key,...rec});
           GB.just.ok.push(`TC1 de ${mesTxt(mes)} · ${eur(c.importe)} · el cargo de la Seguridad Social aún no está en el banco: se enganchará solo al subir el extracto`);GB.just.hecho++;continue}}
       /* 26/11/2026 (titular): factura que llega antes que su cargo: se guarda y se engancha sola al subir el extracto (docsPendEnlazar) */
+      /* 13/12/2026 (titular): una factura que ya estaba enganchada (subida con otra versión o a mano) no se guarda otra vez en espera */
+      if(!m&&c.slot==="doc"&&c.tipo==="Factura"&&c.importe>0){const o2=dpOcupado(c,usados);
+        if(o2){GB.just.ya.push(`${quien} · el cargo del ${fmtFecha(o2.m.fv)} (${eur(Math.abs(o2.m.importe))}) ya tiene su factura «${o2.d.n||"factura"}»: no se sube otra vez. Si no es la misma, quita la de ese cargo y vuelve a subir esta.`);GB.just.hecho++;continue}}
       if(!m&&c.slot==="doc"&&c.tipo==="Factura"&&c.importe>0){const P=await dpLeer();
         if(P.some(x=>x.firma===firma)){GB.just.ya.push(`Factura · ${quien} · ya estaba guardada esperando su cargo`);GB.just.hecho++;continue}
         const r=await as.upload(f,{clase:"gasto"}),cc=JSON.parse(JSON.stringify({...c,texto:String(c.texto||"").slice(0,6000)})),e={arch:{id:r.id,n:f.name.slice(0,80)},firma,c:cc,quien:String(quien).slice(0,80),imp:r2(c.importe),fv:c.fv||"",t:nowISO()};
@@ -1736,9 +1739,11 @@ async function docsPendEnlazar(){if(S.role!=="dir"||esMos())return;const P=await
     usados.add(m.id);const o={id:e.arch.id,n:e.arch.n,t:nowISO(),tipo:"factura",...(e.c.sinNif?{sinNif:true}:{})};
     try{await S.db.doc("banco/"+m.mes).update({["movs."+m.id+".doc"]:o,["movs."+m.id+".df"]:e.firma});const dd=GB.docs.find(y=>y.id===m.mes);if(dd&&dd.movs[m.id])Object.assign(dd.movs[m.id],{doc:o,df:e.firma});n++}catch(_){quedan.push(e)}}
   if(n){await dpGuardar(quedan);toast(`${n} factura${n===1?"":"s"} guardada${n===1?"":"s"} enganchada${n===1?"":"s"} a su cargo del banco`);render()}}
+function dpOcupado(c,usados){try{const cc={...c,ibans:c.ibans||[],fechas:c.fechas||[],cifs:c.cifs||[],refs:c.refs||[],importes:c.importes||[c.importe],_ocup:true};
+  const m=buscarMov(cc,usados||new Set());if(!m)return null;const d=docsMov(m).d;return d?{m,d}:null}catch(_){return null}}
 function vDocsPend(){const l=DP.l||[];if(DP.l===null&&S.role==="dir"&&!esMos())dpLeer().then(x=>{if(x.length)render()});if(!l.length)return "";
   return `<details class="panel" style="padding:10px 14px;margin-bottom:12px"><summary><b>Facturas esperando su cargo en el banco (${l.length})</b> <span class="note">· se enganchan solas al subir el extracto</span></summary>
-    ${l.map((e,i)=>`<div class="row" style="flex-wrap:wrap"><a href="#" data-blob="${esc(e.arch.id)}">${esc(e.arch.n)}</a><span class="grow note">${esc(e.quien||"")}${e.fv?" · "+fmtFecha(e.fv):""}</span><b>${eur(e.imp)}</b><button class="btn small" data-dp="quitar" data-i="${i}" title="Quitar de la espera (borra la factura guardada)">×</button></div>`).join("")}</details>`}
+    ${l.map((e,i)=>{const o2=e.c?dpOcupado(e.c):null;return `<div class="row" style="flex-wrap:wrap"><a href="#" data-blob="${esc(e.arch.id)}">${esc(e.arch.n)}</a><span class="grow note">${esc(e.quien||"")}${e.fv?" · "+fmtFecha(e.fv):""}${o2?`<br><span class="badge b-pend">Parece repetida</span> el cargo del ${fmtFecha(o2.m.fv)} (${eur(Math.abs(o2.m.importe))}) ya tiene «${esc(o2.d.n||"factura")}». Si es la misma, quítala con ×.`:""}</span><b>${eur(e.imp)}</b><button class="btn small" data-dp="quitar" data-i="${i}" title="Quitar de la espera (borra la factura guardada)">×</button></div>`}).join("")}</details>`}
 document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.closest('[data-dp="quitar"]');if(!t||S.role!=="dir"||esMos())return;e.preventDefault();
   const P=[...(await dpLeer())],x=P[+t.dataset.i];if(!x||!confirm(`¿Quitar «${x.arch.n}» de la espera?`))return;P.splice(+t.dataset.i,1);
   try{await dpGuardar(P);try{(await window.claude.use("assets")).delete(x.arch.id)}catch(_){}render()}catch(_){toast("No se ha podido quitar")}});

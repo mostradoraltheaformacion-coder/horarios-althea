@@ -2172,10 +2172,11 @@ document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.c
    Abre el WhatsApp del centro o el programa de correo con el mensaje escrito (no hace falta adjuntar nada: lo ven con su usuario).
    Su correo y su móvil se guardan en config/banco.aseContacto. */
 const aseCont=()=>(GB.cfg&&GB.cfg.aseContacto)||{};
+const aseUrl=()=>{const o=location.origin||"";return /^https?:\/\//.test(o)&&!/localhost|127\.0\.0\.1/.test(o)?o+"/":"https://horarios.altheaformacion.com/"};
 function aseAvisoTxt(mes){const tri=trimDe(mes),ms=mesesTrim(tri),env=GB.ase||{},todo=ms.every(m=>env[m]||m===mes),nt=+tri.slice(6),anio=tri.slice(0,4);
   const ord=["1er","2º","3er","4º"][nt-1]||nt+"º";
-  return todo?{asunto:`Althea Formación · ${ord} trimestre ${anio} completo en la app`,cuerpo:`Hola. Ya tenéis completo en la app el ${ord} trimestre de ${anio} de Althea Formación (${ms.map(m=>mesTxt(m).split(" ")[0]).join(", ")}), con los movimientos del banco, sus justificantes y facturas, y los impuestos del trimestre. Podéis entrar con vuestro usuario de la asesoría. Gracias.`}
-    :{asunto:`Althea Formación · ${mesTxt(mes)} en la app`,cuerpo:`Hola. Ya tenéis en la app el mes de ${mesTxt(mes)} de Althea Formación, con los movimientos del banco, sus justificantes y facturas. Podéis entrar con vuestro usuario de la asesoría. Gracias.`}}
+  return todo?{asunto:`Althea Formación · ${ord} trimestre ${anio} completo en la app`,cuerpo:`Hola. Ya tenéis completo en la app el ${ord} trimestre de ${anio} de Althea Formación (${ms.map(m=>mesTxt(m).split(" ")[0]).join(", ")}), con los movimientos del banco, sus justificantes y facturas, y los impuestos del trimestre. Podéis entrar con vuestro usuario de la asesoría en ${aseUrl()} . Gracias.`}
+    :{asunto:`Althea Formación · ${mesTxt(mes)} en la app`,cuerpo:`Hola. Ya tenéis en la app el mes de ${mesTxt(mes)} de Althea Formación, con los movimientos del banco, sus justificantes y facturas. Podéis entrar con vuestro usuario de la asesoría en ${aseUrl()} . Gracias.`}}
 function aseAvisar(mes){const c=aseCont(),tx=aseAvisoTxt(mes),old=document.getElementById("aseav-ov");if(old)old.remove();
   const ov=document.createElement("div");ov.id="aseav-ov";ov.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9998;display:flex;align-items:center;justify-content:center;padding:16px";
   ov.innerHTML=`<div style="background:var(--surface,#fff);color:var(--ink,#222);border-radius:16px;max-width:520px;width:100%;max-height:92vh;overflow:auto;padding:18px;box-shadow:0 10px 30px rgba(0,0,0,.3)">
@@ -2184,7 +2185,7 @@ function aseAvisar(mes){const c=aseCont(),tx=aseAvisoTxt(mes),old=document.getEl
     <label class="f">Mensaje<textarea id="aseav-txt" rows="5" style="width:100%">${esc(tx.cuerpo)}</textarea></label>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">
       <label class="f" style="flex:1 1 200px">Correo de la asesoría<input id="aseav-mail" type="email" value="${esc(c.email||"")}" placeholder="asesoria@…"></label>
-      <label class="f" style="flex:1 1 140px">Su WhatsApp<input id="aseav-tel" inputmode="tel" value="${esc(c.tel||"")}" placeholder="6XX XXX XXX"></label></div>
+      <label class="f" style="flex:1 1 140px">Su WhatsApp<input id="aseav-tel" type="tel" inputmode="tel" value="${esc(c.tel||"")}" placeholder="6XX XXX XXX"></label></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <button class="btn primary" data-aseavgo="wa">Avisar por WhatsApp</button><button class="btn primary" data-aseavgo="mail">Avisar por correo</button>
       <button class="btn" data-aseavgo="cerrar">Ahora no</button></div>

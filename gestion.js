@@ -2187,9 +2187,9 @@ function aseAvisar(mes){const c=aseCont(),tx=aseAvisoTxt(mes),old=document.getEl
       <label class="f" style="flex:1 1 200px">Correo de la asesoría<input id="aseav-mail" type="email" value="${esc(c.email||"")}" placeholder="asesoria@…"></label>
       <label class="f" style="flex:1 1 140px">Su WhatsApp<input id="aseav-tel" type="tel" inputmode="tel" value="${esc(c.tel||"")}" placeholder="6XX XXX XXX"></label></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <button class="btn primary" data-aseavgo="wa">Avisar por WhatsApp</button><button class="btn primary" data-aseavgo="mail">Avisar por correo</button>
+      <button class="btn primary" data-aseavgo="wa">Avisar por WhatsApp</button><button class="btn primary" data-aseavgo="mail">Avisar por Gmail</button>
       <button class="btn" data-aseavgo="cerrar">Ahora no</button></div>
-    <p class="note" style="margin:8px 0 0">WhatsApp se abre en el chat de la asesoría con el mensaje escrito (desde el WhatsApp del centro): solo hay que pulsar enviar. El correo se abre en tu programa de correo.</p></div>`;
+    <p class="note" style="margin:8px 0 0">WhatsApp se abre en el chat de la asesoría con el mensaje escrito (desde el WhatsApp del centro): solo hay que pulsar enviar. El correo se abre en Gmail (en la cuenta de Gmail que tengas abierta en este navegador) con todo escrito: solo hay que pulsar Enviar.</p></div>`;
   ov.dataset.asunto=tx.asunto;document.body.appendChild(ov)}
 document.addEventListener("click",async e=>{const a=e.target.closest&&e.target.closest("[data-aseav]");if(a&&S.role==="dir"){e.preventDefault();aseAvisar(a.dataset.aseav);return}
   const t=e.target.closest&&e.target.closest("[data-aseavgo]");if(!t)return;const ov=document.getElementById("aseav-ov");if(!ov)return;e.preventDefault();const k=t.dataset.aseavgo;
@@ -2199,7 +2199,8 @@ document.addEventListener("click",async e=>{const a=e.target.closest&&e.target.c
   if(k==="mail"&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){toast("Pon el correo de la asesoría");return}
   const c=aseCont();if(email!==(c.email||"")||tel!==(c.tel||"")){try{const cfg={...(GB.cfg||{}),aseContacto:{email,tel}};await S.db.doc("config/banco").set(cfg);GB.cfg=cfg}catch(_){}}
   if(k==="wa")window.open(`https://wa.me/34${tel}?text=${encodeURIComponent(txt)}`,"_blank","noopener");
-  else location.href=`mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(ov.dataset.asunto||"Althea Formación")}&body=${encodeURIComponent(txt)}`;
+  /* 13/12/2026 (titular): el correo se manda con Gmail en el navegador (no hay programa de correo en el PC) */
+  else window.open(`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(email)}&su=${encodeURIComponent(ov.dataset.asunto||"Althea Formación")}&body=${encodeURIComponent(txt)}`,"_blank","noopener");
   ov.remove()});
 
 /* ============================================================================================

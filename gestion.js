@@ -2171,6 +2171,8 @@ document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.c
 /* 13/12/2026 (titular): avisar a la asesoría de que ya tiene el mes (o el trimestre completo) en la app, por WhatsApp o por correo.
    Abre el WhatsApp del centro o el programa de correo con el mensaje escrito (no hace falta adjuntar nada: lo ven con su usuario).
    Su correo y su móvil se guardan en config/banco.aseContacto. */
+/* 13/12/2026 (titular): A3 Asesores · fiscal y contable: isabel@a3asesores.es · laboral (nóminas): laboral@a3asesores.es */
+const ASE_MAIL="isabel@a3asesores.es";/* el aviso solo va a Isabel: lo laboral no se avisa desde aquí */
 const aseCont=()=>(GB.cfg&&GB.cfg.aseContacto)||{};
 const aseUrl=()=>{const o=location.origin||"";return /^https?:\/\//.test(o)&&!/localhost|127\.0\.0\.1/.test(o)?o+"/":"https://horarios.altheaformacion.com/"};
 function aseAvisoTxt(mes){const tri=trimDe(mes),ms=mesesTrim(tri),env=GB.ase||{},todo=ms.every(m=>env[m]||m===mes),nt=+tri.slice(6),anio=tri.slice(0,4);
@@ -2184,7 +2186,7 @@ function aseAvisar(mes){const c=aseCont(),tx=aseAvisoTxt(mes),old=document.getEl
     <p class="note" style="margin:0 0 8px">${esc(tx.asunto)}</p>
     <label class="f">Mensaje<textarea id="aseav-txt" rows="5" style="width:100%">${esc(tx.cuerpo)}</textarea></label>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">
-      <label class="f" style="flex:1 1 200px">Correo de la asesoría<input id="aseav-mail" type="email" value="${esc(c.email||"")}" placeholder="asesoria@…"></label>
+      <label class="f" style="flex:1 1 200px">Correo de la asesoría<input id="aseav-mail" type="email" value="${esc(c.email||ASE_MAIL)}" placeholder="asesoria@…"></label>
       <label class="f" style="flex:1 1 140px">Su WhatsApp<input id="aseav-tel" type="tel" inputmode="tel" value="${esc(c.tel||"")}" placeholder="6XX XXX XXX"></label></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <button class="btn primary" data-aseavgo="wa">Avisar por WhatsApp</button><button class="btn primary" data-aseavgo="mail">Avisar por Gmail</button>

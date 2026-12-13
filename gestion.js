@@ -2172,7 +2172,7 @@ document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.c
    Abre el WhatsApp del centro o el programa de correo con el mensaje escrito (no hace falta adjuntar nada: lo ven con su usuario).
    Su correo y su móvil se guardan en config/banco.aseContacto. */
 /* 13/12/2026 (titular): A3 Asesores · fiscal y contable: isabel@a3asesores.es · laboral (nóminas): laboral@a3asesores.es */
-const ASE_MAIL="isabel@a3asesores.es",ASE_TELS=["671089695","666808382"];/* el aviso solo va a Isabel: lo laboral no se avisa desde aquí */
+const ASE_MAIL="isabel@a3asesores.es",ASE_TELS=["666808382","671089695"],ASE_TEL_N={"666808382":"Isabel","671089695":"Oficina"};/* el aviso solo va a Isabel: lo laboral no se avisa desde aquí */
 const aseCont=()=>(GB.cfg&&GB.cfg.aseContacto)||{};
 const aseUrl=()=>{const o=location.origin||"";return /^https?:\/\//.test(o)&&!/localhost|127\.0\.0\.1/.test(o)?o+"/":"https://horarios.altheaformacion.com/"};
 function aseAvisoTxt(mes){const tri=trimDe(mes),ms=mesesTrim(tri),env=GB.ase||{},todo=ms.every(m=>env[m]||m===mes),nt=+tri.slice(6),anio=tri.slice(0,4);
@@ -2187,21 +2187,24 @@ function aseAvisar(mes){const c=aseCont(),tx=aseAvisoTxt(mes),old=document.getEl
     <label class="f">Mensaje<textarea id="aseav-txt" rows="5" style="width:100%">${esc(tx.cuerpo)}</textarea></label>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">
       <label class="f" style="flex:1 1 200px">Correo de la asesoría<input id="aseav-mail" type="email" value="${esc(c.email||ASE_MAIL)}" placeholder="asesoria@…"></label>
-      <label class="f" style="flex:1 1 140px">Su WhatsApp<input id="aseav-tel" type="tel" inputmode="tel" value="${esc(c.tel||ASE_TELS[0])}" placeholder="6XX XXX XXX"><span style="display:flex;gap:4px;margin-top:4px">${ASE_TELS.map(t=>`<button type="button" class="btn small" data-aseavtel="${t}">${t.replace(/(\d{3})(\d{3})(\d{3})/,"$1 $2 $3")}</button>`).join("")}</span></label></div>
+      <div class="f" style="flex:1 1 160px"><span>Su WhatsApp</span>${ASE_TELS.map(t=>`<label style="display:flex;gap:6px;align-items:center;font-weight:400"><input type="checkbox" class="aseav-tel" value="${t}" ${(Array.isArray(c.tels)?c.tels:ASE_TELS).includes(t)?"checked":""}> ${ASE_TEL_N[t]||""} · ${t.replace(/(\d{3})(\d{3})(\d{3})/,"$1 $2 $3")}</label>`).join("")}</div></div>
+    <div id="aseav-sig" style="display:none;margin:0 0 8px"></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <button class="btn primary" data-aseavgo="wa">Avisar por WhatsApp</button><button class="btn primary" data-aseavgo="mail">Avisar por Gmail</button>
       <button class="btn" data-aseavgo="cerrar">Ahora no</button></div>
     <p class="note" style="margin:8px 0 0">WhatsApp se abre en el chat de la asesoría con el mensaje escrito (desde el WhatsApp del centro): solo hay que pulsar enviar. El correo se abre en Gmail (en la cuenta de Gmail que tengas abierta en este navegador) con todo escrito: solo hay que pulsar Enviar.</p></div>`;
   ov.dataset.asunto=tx.asunto;document.body.appendChild(ov)}
-document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-aseavtel]");if(!b)return;e.preventDefault();const i=$("#aseav-tel");if(i)i.value=b.dataset.aseavtel});
 document.addEventListener("click",async e=>{const a=e.target.closest&&e.target.closest("[data-aseav]");if(a&&S.role==="dir"){e.preventDefault();aseAvisar(a.dataset.aseav);return}
   const t=e.target.closest&&e.target.closest("[data-aseavgo]");if(!t)return;const ov=document.getElementById("aseav-ov");if(!ov)return;e.preventDefault();const k=t.dataset.aseavgo;
   if(k==="cerrar"){ov.remove();return}
-  const email=String(($("#aseav-mail")||{}).value||"").trim(),tel=String(($("#aseav-tel")||{}).value||"").replace(/\D/g,"").replace(/^34(?=\d{9}$)/,""),txt=String(($("#aseav-txt")||{}).value||"").trim();
-  if(k==="wa"&&!/^[6789]\d{8}$/.test(tel)){toast("Pon el móvil de la asesoría (9 cifras)");return}
+  const email=String(($("#aseav-mail")||{}).value||"").trim(),tels=[...document.querySelectorAll(".aseav-tel:checked")].map(x=>x.value),txt=String(($("#aseav-txt")||{}).value||"").trim();
+  if(k==="wa2"){const t2=t.dataset.tel;window.open(`https://wa.me/34${t2}?text=${encodeURIComponent(txt)}`,"_blank","noopener");ov.remove();return}
+  if(k==="wa"&&!tels.length){toast("Marca a quién avisar por WhatsApp");return}
   if(k==="mail"&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){toast("Pon el correo de la asesoría");return}
-  const c=aseCont();if(email!==(c.email||"")||tel!==(c.tel||"")){try{const cfg={...(GB.cfg||{}),aseContacto:{email,tel}};await S.db.doc("config/banco").set(cfg);GB.cfg=cfg}catch(_){}}
-  if(k==="wa")window.open(`https://wa.me/34${tel}?text=${encodeURIComponent(txt)}`,"_blank","noopener");
+  const c=aseCont(),ct=Array.isArray(c.tels)?c.tels:ASE_TELS;if(email!==(c.email||"")||(k==="wa"&&tels.join()!==ct.join())){try{const cfg={...(GB.cfg||{}),aseContacto:{email,tels:k==="wa"?tels:ct}};await S.db.doc("config/banco").set(cfg);GB.cfg=cfg}catch(_){}}
+  /* 13/12/2026 (titular): a los dos a la vez. WhatsApp solo abre un chat cada vez: se abre el primero y queda un botón para el segundo */
+  if(k==="wa"){window.open(`https://wa.me/34${tels[0]}?text=${encodeURIComponent(txt)}`,"_blank","noopener");
+    if(tels.length>1){const sg=$("#aseav-sig");if(sg){sg.style.display="block";sg.innerHTML=`<div class="aviso info" style="display:block">✓ Abierto el chat de ${esc(ASE_TEL_N[tels[0]]||tels[0])}. Envíalo allí y luego pulsa: <button class="btn primary small" data-aseavgo="wa2" data-tel="${tels[1]}">Abrir el chat de ${esc(ASE_TEL_N[tels[1]]||tels[1])}</button></div>`}return}}
   /* 13/12/2026 (titular): el correo se manda con Gmail en el navegador (no hay programa de correo en el PC) */
   else window.open(`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(email)}&su=${encodeURIComponent(ov.dataset.asunto||"Althea Formación")}&body=${encodeURIComponent(txt)}`,"_blank","noopener");
   ov.remove()});
@@ -4297,9 +4300,9 @@ function vRetAlq(l,dir,mes,key){const cands=dir&&mes?movsTodos().filter(m=>m.mes
   if(!l.length&&!cands.length)return "";const T=k=>r2(l.reduce((s,x)=>s+x[k],0));
   return `<div class="panel" style="padding:12px 14px;margin:12px 0"><b>Retenciones del alquiler (modelo 115)</b>
     <p class="note" style="margin:2px 0 6px">De cada pago del alquiler se calcula la base y la retención que se ingresa a Hacienda: pagado = base + IVA − retención. ${dir?"":"Las facturas se pueden abrir para comprobarlo."}</p>
-    ${l.length?`<table class="ft" style="width:100%;min-width:0;font-size:13px"><thead><tr><th>Fecha</th><th>Pago</th><th style="text-align:right">Pagado</th><th style="text-align:right">Base</th><th style="text-align:right">IVA</th><th style="text-align:right">Retención</th><th>Factura</th></tr></thead><tbody>
+    ${l.length?`<div class="tbl"><table class="ft" style="width:100%;min-width:560px;font-size:13px"><thead><tr><th>Fecha</th><th>Pago</th><th style="text-align:right">Pagado</th><th style="text-align:right">Base</th><th style="text-align:right">IVA</th><th style="text-align:right">Retención</th><th>Factura</th></tr></thead><tbody>
     ${l.map(x=>`<tr><td>${fmtFecha(x.fv)}</td><td>${esc(x.concepto)}${x.quien?`<br><span class="note">${esc(x.quien)}</span>`:""}</td><td style="text-align:right">${eur(x.pag)}</td><td style="text-align:right">${eur(x.base)}</td><td style="text-align:right">${eur(x.cuotaIva)} <span class="note">(${x.iva} %)</span></td><td style="text-align:right"><b>${eur(x.retImp)}</b> <span class="note">(${x.ret} %)</span></td><td>${x.doc?`<a href="#" data-blob="${esc(x.doc.id)}">📄 Ver</a>`:`<span class="badge b-pend">falta</span>`}${dir?` <button class="btn small" data-im="alqno" data-c="${esc(claveMov(x.concepto))}" title="Este pago no lleva retención">×</button>`:""}</td></tr>`).join("")}
-    <tr style="font-weight:700"><td colspan="2">Total</td><td style="text-align:right">${eur(T("pag"))}</td><td style="text-align:right">${eur(T("base"))}</td><td style="text-align:right">${eur(T("cuotaIva"))}</td><td style="text-align:right">${eur(T("retImp"))}</td><td></td></tr></tbody></table>`:""}
+    <tr style="font-weight:700"><td colspan="2">Total</td><td style="text-align:right">${eur(T("pag"))}</td><td style="text-align:right">${eur(T("base"))}</td><td style="text-align:right">${eur(T("cuotaIva"))}</td><td style="text-align:right">${eur(T("retImp"))}</td><td></td></tr></tbody></table></div>`:""}
     ${(()=>{/* acumulado del trimestre (lo que irá en el 115) cuando se mira un mes */const k=mes||key;if(!k||/-T\d$/.test(k)){if(!l.length)return "";const fin=k&&todayISO().slice(0,7)<=mesesTrim(k)[2];return `<p style="margin:6px 0 0"><b>Retención del trimestre (modelo 115)${fin?", hasta ahora":""}: ${eur(T("retImp"))}</b>${fin?` <span class="note">(el trimestre aún no ha terminado)</span>`:""}</p>`}
       const tri=trimDe(k),ms=mesesTrim(tri),por=ms.map(m=>[m,dir?pdTry(()=>alqRetMes(m),[]):(((S.role==="ase"?AS.docs:aseDocsDir()).find(d=>d.id===m)||{}).D||{}).alq||[]]).filter(([,x])=>x.length);
       if(!por.length)return "";const tot=r2(por.reduce((s,[,x])=>s+x.reduce((t,y)=>t+y.retImp,0),0));

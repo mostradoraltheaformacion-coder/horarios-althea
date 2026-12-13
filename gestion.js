@@ -1922,7 +1922,7 @@ function vInforme(){
   <div class="bar noprint" style="gap:8px;flex-wrap:wrap"><label class="f" style="flex:0 1 180px">Mes<select id="gb-mes">${(ms.length?ms:[mes]).map(m=>`<option value="${m}" ${m===mes?"selected":""}>${mesTxt(m)}</option>`).join("")}</select></label>
     <button class="btn primary" data-gb="infprint">Imprimir o guardar en PDF</button><button class="btn" data-gb="infxls">Descargar Excel</button>
     <button class="btn" data-gb="infase" title="Deja este informe, los movimientos del banco con sus justificantes y los cobros del mes a la vista de la asesoría (usuario de solo lectura)">${x?"Volver a enviar a la asesoría":"Enviar a la asesoría"}</button>
-    ${x?`<span class="note">Enviado el ${fmtFecha(String(x.t).slice(0,10))} a las ${String(x.t).slice(11,16)}${x.por?` por ${esc(x.por)}`:""}</span><button class="btn" data-gb="verase">Ver lo enviado</button>`:""}</div>${x?aseAvisoCambios(mes):""}<div class="noprint">${vImpuestos(trimDe(mes))}${vRetAlq(pdTry(()=>alqRetMes(mes),[]),true,mes)}</div>`+informeCuerpo(D,mes);
+    ${x?`<span class="note">Enviado el ${fmtFecha(String(x.t).slice(0,10))} a las ${String(x.t).slice(11,16)}${x.por?` por ${esc(x.por)}`:""}</span><button class="btn" data-gb="verase">Ver lo enviado</button><button class="btn" data-aseav="${esc(mes)}" title="Mandar a la asesoría un aviso por WhatsApp o correo de que ya tiene el mes (o el trimestre) en la app">📣 Avisar a la asesoría</button>`:""}</div>${x?aseAvisoCambios(mes):""}<div class="noprint">${vImpuestos(trimDe(mes))}${vRetAlq(pdTry(()=>alqRetMes(mes),[]),true,mes)}</div>`+informeCuerpo(D,mes);
 }
 /* Copia para la asesoría (decisión de la titular, 31/10/2026): sin nada de lo que no es de la actividad (ni movimientos ni
    total ni «Queda en la academia») y con los ingresos solo por lo que entra en el banco: tarjeta (TPV), Bizum, transferencias,
@@ -2165,8 +2165,41 @@ document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.c
   else if(act==="infase"){e.preventDefault();const mes=t.dataset.mes||GB.mes||mesesBanco()[0];if(!mes)return;const D=datosInforme(mes),ya=GB.ase&&GB.ase[mes];
     const av=[D.pendClas?`${D.pendClas} movimientos sin clasificar`:"",D.sinJust?`${D.sinJust} sin todos sus documentos (justificante o factura)`:""].filter(Boolean).join(" y ");
     if(!confirm(`${ya?"Se sustituirá lo que se envió el "+fmtFecha(String(ya.t).slice(0,10))+". ":""}La asesoría verá el informe de ${mesTxt(mes)} con los ingresos según el banco (tarjeta, Bizum, transferencias y efectivo ingresado en el cajero), los gastos y los movimientos del banco con sus justificantes. No verá nada de lo que no es de la actividad.${av?"\n\nOjo: hay "+av+".":""}${D.prueba?"\n\nSon datos de prueba (hasta enero de 2027).":""}\n\n¿Enviar?`))return;
-    t.disabled=true;try{await S.db.doc("asesoria/"+mes).set({mes,t:nowISO(),por:quienSoy(),Dj:JSON.stringify(paraAsesoria(D))});toast("Enviado a la asesoría")}
+    t.disabled=true;try{await S.db.doc("asesoria/"+mes).set({mes,t:nowISO(),por:quienSoy(),Dj:JSON.stringify(paraAsesoria(D))});toast("Enviado a la asesoría");GB.ase={...(GB.ase||{}),[mes]:{...((GB.ase||{})[mes]||{}),t:nowISO()}};aseAvisar(mes)}
     catch(x){console.warn(x);toast(/perm/i.test(String(x&&(x.fb||"")+" "+(x&&x.message)))?"Faltan permisos: hay que publicar las reglas nuevas en Firebase.":"No se ha podido enviar. Inténtalo de nuevo.")}t.disabled=false}});
+
+/* 13/12/2026 (titular): avisar a la asesoría de que ya tiene el mes (o el trimestre completo) en la app, por WhatsApp o por correo.
+   Abre el WhatsApp del centro o el programa de correo con el mensaje escrito (no hace falta adjuntar nada: lo ven con su usuario).
+   Su correo y su móvil se guardan en config/banco.aseContacto. */
+const aseCont=()=>(GB.cfg&&GB.cfg.aseContacto)||{};
+function aseAvisoTxt(mes){const tri=trimDe(mes),ms=mesesTrim(tri),env=GB.ase||{},todo=ms.every(m=>env[m]||m===mes),nt=+tri.slice(6),anio=tri.slice(0,4);
+  const ord=["1er","2º","3er","4º"][nt-1]||nt+"º";
+  return todo?{asunto:`Althea Formación · ${ord} trimestre ${anio} completo en la app`,cuerpo:`Hola. Ya tenéis completo en la app el ${ord} trimestre de ${anio} de Althea Formación (${ms.map(m=>mesTxt(m).split(" ")[0]).join(", ")}), con los movimientos del banco, sus justificantes y facturas, y los impuestos del trimestre. Podéis entrar con vuestro usuario de la asesoría. Gracias.`}
+    :{asunto:`Althea Formación · ${mesTxt(mes)} en la app`,cuerpo:`Hola. Ya tenéis en la app el mes de ${mesTxt(mes)} de Althea Formación, con los movimientos del banco, sus justificantes y facturas. Podéis entrar con vuestro usuario de la asesoría. Gracias.`}}
+function aseAvisar(mes){const c=aseCont(),tx=aseAvisoTxt(mes),old=document.getElementById("aseav-ov");if(old)old.remove();
+  const ov=document.createElement("div");ov.id="aseav-ov";ov.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9998;display:flex;align-items:center;justify-content:center;padding:16px";
+  ov.innerHTML=`<div style="background:var(--surface,#fff);color:var(--ink,#222);border-radius:16px;max-width:520px;width:100%;max-height:92vh;overflow:auto;padding:18px;box-shadow:0 10px 30px rgba(0,0,0,.3)">
+    <h3 style="margin:0 0 6px">Avisar a la asesoría</h3>
+    <p class="note" style="margin:0 0 8px">${esc(tx.asunto)}</p>
+    <label class="f">Mensaje<textarea id="aseav-txt" rows="5" style="width:100%">${esc(tx.cuerpo)}</textarea></label>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">
+      <label class="f" style="flex:1 1 200px">Correo de la asesoría<input id="aseav-mail" type="email" value="${esc(c.email||"")}" placeholder="asesoria@…"></label>
+      <label class="f" style="flex:1 1 140px">Su WhatsApp<input id="aseav-tel" inputmode="tel" value="${esc(c.tel||"")}" placeholder="6XX XXX XXX"></label></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn primary" data-aseavgo="wa">Avisar por WhatsApp</button><button class="btn primary" data-aseavgo="mail">Avisar por correo</button>
+      <button class="btn" data-aseavgo="cerrar">Ahora no</button></div>
+    <p class="note" style="margin:8px 0 0">WhatsApp se abre en el chat de la asesoría con el mensaje escrito (desde el WhatsApp del centro): solo hay que pulsar enviar. El correo se abre en tu programa de correo.</p></div>`;
+  ov.dataset.asunto=tx.asunto;document.body.appendChild(ov)}
+document.addEventListener("click",async e=>{const a=e.target.closest&&e.target.closest("[data-aseav]");if(a&&S.role==="dir"){e.preventDefault();aseAvisar(a.dataset.aseav);return}
+  const t=e.target.closest&&e.target.closest("[data-aseavgo]");if(!t)return;const ov=document.getElementById("aseav-ov");if(!ov)return;e.preventDefault();const k=t.dataset.aseavgo;
+  if(k==="cerrar"){ov.remove();return}
+  const email=String(($("#aseav-mail")||{}).value||"").trim(),tel=String(($("#aseav-tel")||{}).value||"").replace(/\D/g,"").replace(/^34(?=\d{9}$)/,""),txt=String(($("#aseav-txt")||{}).value||"").trim();
+  if(k==="wa"&&!/^[6789]\d{8}$/.test(tel)){toast("Pon el móvil de la asesoría (9 cifras)");return}
+  if(k==="mail"&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){toast("Pon el correo de la asesoría");return}
+  const c=aseCont();if(email!==(c.email||"")||tel!==(c.tel||"")){try{const cfg={...(GB.cfg||{}),aseContacto:{email,tel}};await S.db.doc("config/banco").set(cfg);GB.cfg=cfg}catch(_){}}
+  if(k==="wa")window.open(`https://wa.me/34${tel}?text=${encodeURIComponent(txt)}`,"_blank","noopener");
+  else location.href=`mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(ov.dataset.asunto||"Althea Formación")}&body=${encodeURIComponent(txt)}`;
+  ov.remove()});
 
 /* ============================================================================================
    Fase 2 · Recibos automáticos del mes (ENSAYO, 31/10/2026). Tarifas → «Recibos del mes (ensayo)».

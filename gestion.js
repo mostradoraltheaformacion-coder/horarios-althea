@@ -694,10 +694,22 @@ async function waApiEnviar(c,tel,blobP){
     if(r.ok&&j&&j.ok){ov.remove();return {ok:true}}
     ov.remove();return {ok:false,err:(j&&(j.detalle||j.error))||("HTTP "+r.status),code:j&&j.code}}
   catch(e){ov.remove();return {ok:false,err:e&&e.name==="AbortError"?"tiempo agotado":String(e&&e.message||e)}}}
-function waOkAviso(tel){const t=tel.replace(/(\d{3})(\d{3})(\d{3})/,"$1 $2 $3");const ov=document.createElement("div");
+/* 14/12/2026: preinscripción enviada directamente desde el 956 40 56 98 (plantilla «preinscripcion», con botón al enlace) */
+async function preWaApi(p){const tel=digitos(p.tel).slice(-9);if(tel.length!==9)return {ok:false,err:"teléfono"};
+  const ov=document.createElement("div");ov.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:9999;display:flex;align-items:center;justify-content:center";
+  ov.innerHTML=`<div style="background:var(--surface,#fff);color:var(--ink,#222);border-radius:14px;padding:18px 22px;font-size:16px">Enviando la preinscripción a ${esc(tel.replace(/(\d{3})(\d{3})(\d{3})/,"$1 $2 $3"))}…</div>`;document.body.appendChild(ov);
+  try{const tok=await waToken();if(!tok)throw new Error("sesion");const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),30000);
+    const r=await fetch(WA_API,{method:"POST",signal:ctl.signal,headers:{"Content-Type":"application/json",Authorization:"Bearer "+tok},
+      body:JSON.stringify({tipo:"preinscripcion",tel:"34"+tel,p1:titulo(p.nombre||""),p2:preHasta(p.caducaMs),tok:p.tok||p.id,ref:{aid:p.id,rid:p.id,tipo:"preins"}})});
+    clearTimeout(tm);let j=null;try{j=await r.json()}catch(_){}ov.remove();
+    if(!(r.ok&&j&&j.ok))return {ok:false,err:(j&&(j.detalle||j.error))||("HTTP "+r.status)};
+    const w=nowISO();p.waEnv=w;try{await S.db.doc("preins/"+p.id).update({waEnv:w,waPor:quienSoy()})}catch(_){}
+    PR.ver++;render();waOkAviso(tel,"La preinscripción");return {ok:true}}
+  catch(e){ov.remove();return {ok:false,err:e&&e.name==="AbortError"?"tiempo agotado":String(e&&e.message||e)}}}
+function waOkAviso(tel,que){const t=tel.replace(/(\d{3})(\d{3})(\d{3})/,"$1 $2 $3");const ov=document.createElement("div");
   ov.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px";
   ov.innerHTML=`<div style="background:var(--surface,#fff);color:var(--ink,#222);border-radius:16px;max-width:400px;width:100%;padding:20px;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.3)">
-    <div style="font-size:40px;color:#1a7f37">✓</div><h3 style="margin:6px 0">Enviado por WhatsApp</h3><p style="margin:0 0 14px">El justificante ha salido hacia el ${esc(t)} desde el WhatsApp de Althea (956 40 56 98).</p>
+    <div style="font-size:40px;color:#1a7f37">✓</div><h3 style="margin:6px 0">Enviado por WhatsApp</h3><p style="margin:0 0 14px">${esc(que||"El justificante")} ha salido hacia el ${esc(t)} desde el WhatsApp de Althea (956 40 56 98).</p>
     <button class="btn primary" style="width:100%;padding:12px;font-size:16px">Aceptar</button></div>`;
   ov.querySelector("button").onclick=()=>ov.remove();ov.addEventListener("click",e=>{if(e.target===ov)ov.remove()});document.body.appendChild(ov);setTimeout(()=>{if(ov.isConnected)ov.remove()},6000)}
 async function enviarTicketWA(c,tel,blobP,txtP){
@@ -4229,7 +4241,11 @@ const WE={docs:[],sub:null,err:false};
 function waEntEscuchar(){if(WE.sub||!S.db||S.role!=="dir"||(typeof esMos==="function"&&esMos()))return;
   try{WE.sub=S.db.collection("waEntrantes").where("leido","==",false).onSnapshot(s=>{WE.docs=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(+b.ts||0)-(+a.ts||0));WE.err=false;PD.cache=null;if(S.view==="pendientes")render()},()=>{WE.err=true})}catch(_){}}
 setInterval(()=>{try{waEntEscuchar()}catch(_){}},5000);
-function waEntQuien(de){const t=tel9(de);if(t.length!==9)return [];const out=[];for(const [id,a] of S.alumnos){try{if(!a.baja&&contactosAl(a).some(c=>c.tel===t))out.push(titulo(a.nombre||""))}catch(_){}}return out}
+function waEntQuien(de){const t=tel9(String(de||""));if(t.length!==9)return [];const out=[],ob=[];
+  for(const [id,a] of S.alumnos){let ok=false;try{ok=contactosAl(a).some(c=>c.tel===t)}catch(_){}
+    if(!ok)ok=(a.telefonos||[]).some(x=>tel9(x)===t)||(!!a.pagador&&tel9(a.pagador.tel)===t);
+    if(ok)(a.baja?ob:out).push(titulo(a.nombre||"")+(a.baja?" (baja)":""))}
+  return out.length?out:ob}
 function vWaEntrantes(){if(!WE.docs.length)return "";
   return `<div class="panel" style="padding:0;margin-bottom:12px;overflow:hidden"><div style="padding:10px 12px"><b>Mensajes de familias al WhatsApp de avisos (956 40 56 98)</b><br><span class="note">Ese número no lo lee nadie: ya se les ha contestado solos que escriban al 685 950 732. Si hace falta, respóndeles tú desde el WhatsApp del centro.</span></div>
   ${WE.docs.map(m=>{const q=waEntQuien(m.de),t=tel9(m.de),f=m.ts?new Date(m.ts*1000):null;

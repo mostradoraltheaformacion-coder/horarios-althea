@@ -400,7 +400,7 @@ details.fh{display:block}details.fh summary{cursor:pointer}
 </main>
 <div id="layer"></div>
 <script>window.__fbListo=new Promise(r=>{window.__fbResolver=r});window.__preListo=new Promise(r=>{window.__preResolver=r})</script>
-<script type="module" src="fb.js?v=13dic-v283"></script>
+<script type="module" src="fb.js?v=14dic-v285"></script>
 <script>
 const DIAS=["Lunes","Martes","Miércoles","Jueves","Viernes"];
 const HORAS=["10-11","11-12","3-4","4-5","5-6","6-7","7-8","8-9","9-10"];
@@ -1308,7 +1308,7 @@ function idPorNombre(n){n=n.replace(/\s+/g," ").trim().toUpperCase();for(const [
 
 
 /* ---------- vistas ---------- */
-const APP_VER="13dic-v283";
+const APP_VER="14dic-v285";
 /* Desplegables (<details>): la app vuelve a dibujar la pantalla cada vez que llegan datos, y se cerraban solos. Se recuerda lo que
    la usuaria abre o cierra (por el texto del título, sin números) y se respeta al volver a dibujar (08/11/2026). */
 const DET={};const detKey=d=>{const sm=d.querySelector("summary");return sm?sm.textContent.replace(/[\d.,€]+/g,"").replace(/\s+/g," ").trim().slice(0,60):""};
@@ -1359,7 +1359,7 @@ function render0(){
   if(!S.ready){app.innerHTML=`<div class="empty">Cargando…</div>`;return}
   if(necesitaPriv()){app.innerHTML=vPrivacidad(false);return}
   if(S.role==="dir"&&S.kiosko&&!S.pv){app.innerHTML=vInscripcion();if(S.ins&&S.ins.paso===3)prepararFirma();return}
-  if(S.preEd&&S.ins&&preDir()){app.innerHTML=vInscripcion();return}
+  if(S.preEd&&S.ins&&preCen()){app.innerHTML=vInscripcion();return}
   if(S.verPriv){app.innerHTML=vPrivacidad(true);return}
   if(S.role==="alumno"){app.innerHTML=vAlumno();return}
   document.body.classList.toggle("profe",S.role==="profe");
@@ -3407,7 +3407,7 @@ function vInscripcion(){
     const lib=insLibres(s.profe,s.dia,s.tipo), k=fx?"ini":"hora";
     if(lib.length&&!lib.some(x=>String(x.v)===String(s[k])))s[k]=String(lib[0].v);
     const pc0=I.modo==="pre"?preCursos():[],pr0=I.modo==="pre"?preProrrateo(I.importe,I.clases,I.d.pinicio):null;
-    body=`${I.modo==="pre"?`<h2>Preinscripción por enlace</h2><p class="note">Pon al menos el nombre. La familia recibe un enlace por WhatsApp: ve el horario, la mensualidad y el primer recibo, completa sus datos y firma. Después tú la das de alta.</p>
+    body=`${I.modo==="pre"?`<h2>Preinscripción por enlace</h2><p class="note">Pon al menos el nombre. La familia recibe un enlace por WhatsApp: ve el horario, la mensualidad y el primer recibo, completa sus datos y firma. Después ${esMos()?"dirección la da":"tú la das"} de alta.</p>${I.edit?`<p class="aviso info" style="display:block"><b>Corrigiendo la preinscripción.</b> El enlace es el mismo: si ya se lo enviaste, la familia verá los datos nuevos al abrirlo.</p>`:""}
     <div class="r2"><label class="f">Nombre y apellidos del alumno<input type="text" data-ins="pnombre" value="${esc(I.d.pnombre||"")}" autocomplete="off"></label>
     <label class="f">Teléfono para el WhatsApp<input type="tel" data-ins="ptel" inputmode="tel" value="${esc(I.d.ptel||"")}" placeholder="6xx xxx xxx"></label></div>
     <div class="r2"><label class="f">Curso (tarifa)<select data-ins="pcurso"><option value="">Elige…</option>${pc0.map(c=>`<option value="${esc(c.nombre)}" ${c.nombre===I.d.pcurso?"selected":""}>${esc(titulo(c.nombre))} · ${eur(c.precio)}</option>`).join("")}</select>
@@ -3430,7 +3430,7 @@ function vInscripcion(){
     ${I.clases.length?`<ul class="insclases">${I.clases.map((c,i)=>`<li>${esc(insClaseTxt(c))} <button class="btn small" data-act="insquitar" data-i="${i}">Quitar</button></li>`).join("")}</ul>`:`<p class="note">Sin clases todavía.</p>`}
     <label class="f">Importe mensual acordado (€)<input type="text" data-ins="importe" inputmode="decimal" value="${esc(I.importe)}" placeholder="Por ejemplo, 60"></label>
     ${I.modo==="pre"?`${pr0?`<p class="aviso info" style="display:block">Primer recibo: <b>${preProrrTxt(pr0)}</b>. Precio por clase = mensualidad ÷ (${pr0.sem} clase${pr0.sem===1?"":"s"} a la semana × 4). Si la familia lo completa más tarde, se recalcula desde ese día.</p>`:""}
-    <div class="petbtns"><button class="btn primary" data-act="precrear">Crear y enviar por WhatsApp</button><button class="btn" data-act="precancelar">Cancelar</button></div>`
+    <div class="petbtns"><button class="btn primary" data-act="precrear">${I.edit?"Guardar los cambios":"Crear y enviar por WhatsApp"}</button><button class="btn" data-act="precancelar">Cancelar</button></div>`
     :`<div class="petbtns"><button class="btn primary" data-act="insnext">Pasar la tablet al alumno</button></div>`}`}
   else if(I.paso===1){const d=I.d,e=edadDe(d.nac);
     body=`<h2>Tus datos</h2>
@@ -3674,6 +3674,8 @@ const preTok=()=>{const a=new Uint8Array(12);crypto.getRandomValues(a);return [.
 const preHasta=ms=>{const d=new Date(ms);return `${["domingo","lunes","martes","miércoles","jueves","viernes","sábado"][d.getDay()]} ${d.getDate()} a las ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`};
 const preMsg=p=>`Hola, le escribimos de Althea Formación. Le enviamos la preinscripción de ${titulo(p.nombre)}. En este enlace puede ver su horario y el importe, completar sus datos y firmar la inscripción: ${URL_APP}/?pre=${p.tok} . La plaza queda reservada hasta el ${preHasta(p.caducaMs)}. Muchas gracias.`;
 const preDir=()=>S.role==="dir"&&!S.pv&&!S.ro&&!esMos();
+/* 14/12/2026: el mostrador también prepara, corrige y envía preinscripciones (el alta la sigue haciendo dirección) */
+const preCen=()=>S.role==="dir"&&!S.pv&&!S.ro;
 const PR={docs:[],sub:null,err:false,abiertas:false,ver:0,yo:"",enCurso:new Set()};
 const preCaducada=p=>p&&p.estado==="enviada"&&Date.now()>=(+p.caducaMs||0);
 /* Reservas vigentes: [{c, nombre, hasta, tok}] (dirección y recepción las leen; las profesoras no) */
@@ -3700,12 +3702,29 @@ async function preCrear(){const I=S.ins,d=I.d,nombre=String(d.pnombre||"").repla
   if(!I.clases.length){toast("Añade al menos una clase al horario");return}
   if(!imp){toast("Pon el importe mensual");return}
   if(d.ptel&&tel.length!==9){toast("El teléfono tiene que tener 9 cifras");return}
+  if(I.edit)return preGuardarEdicion(I,nombre,tel,imp);
   const tok=preTok(),p={tok,estado:"enviada",nombre,tel,nivel:d.nivel||"",curso:preCursosSel(d).join(" + "),cursos:preCursosSel(d),importe:imp,clases:I.clases.map(c=>({...c})),inicio:d.pinicio||todayISO(),
     caducaMs:Date.now()+PRE_HORAS*3600e3,fest:festivos(),datos:null,cons:null,firma:"",completada:"",primer:null,bizum:"",t:nowISO(),por:quienSoy()};
   try{await S.db.doc("preins/"+tok).set(p)}catch(e){toast(/perm/i.test(String((e&&e.fb)||"")+" "+(e&&e.message))?"Faltan permisos: hay que publicar las reglas nuevas en Firebase.":"No se ha podido guardar la preinscripción");return}
   PR.docs=[...PR.docs.filter(x=>x.id!==tok),{id:tok,...p}];PR.ver++;SESC.al=null;S.preEd=false;S.ins=null;S.view="alumnos";PR.abiertas=true;render();
   if(!tel){try{await navigator.clipboard.writeText(preMsg(p));toast("Plaza reservada 48 h. Sin teléfono: el mensaje con el enlace se ha copiado")}catch(_){prompt("Copia el mensaje:",preMsg(p))}return}
   toast("Plaza reservada 48 h: pulsa «Enviar por WhatsApp»")}
+/* 14/12/2026: corregir una preinscripción ya enviada (mientras la familia no la haya completado). Mismo enlace. */
+function preEditar(id){const p=PR.docs.find(x=>x.id===id);if(!p)return;
+  if(p.estado!=="enviada"){toast("La familia ya la ha completado: ya no se puede corregir. Corrige la ficha después del alta.");return}
+  const cs=p.cursos||[];S.resExcl=id;SESC.al=null;/* sus propias horas reservadas cuentan como libres */
+  S.ins={...insNuevo(),modo:"pre",edit:id,clases:(p.clases||[]).map(c=>({...c})),importe:String(p.importe??"").replace(".",","),
+    d:{pnombre:p.nombre||"",ptel:p.tel||"",pcurso:cs[0]||"",pcurso2:cs[1]||"",pcurso3:cs[2]||"",nivel:p.nivel||"",pinicio:p.inicio||todayISO()}};
+  S.preEd=true;render();scrollTo(0,0)}
+async function preGuardarEdicion(I,nombre,tel,imp){const id=I.edit,d=I.d,p0=PR.docs.find(x=>x.id===id);
+  if(!p0||p0.estado!=="enviada"){toast("La familia ya la ha completado: no se han guardado los cambios.");return}
+  const patch={nombre,tel,nivel:d.nivel||"",curso:preCursosSel(d).join(" + "),cursos:preCursosSel(d),importe:imp,clases:I.clases.map(c=>({...c})),inicio:d.pinicio||todayISO(),fest:festivos(),editado:nowISO(),editPor:quienSoy()};
+  /* si estaba caducada, al corregirla se vuelve a reservar 48 h */
+  if(preCaducada(p0))patch.caducaMs=Date.now()+PRE_HORAS*3600e3;
+  if(tel!==p0.tel)patch.waEnv="";
+  try{await S.db.doc("preins/"+id).update(patch)}catch(e){toast(/perm/i.test(String((e&&e.fb)||"")+" "+(e&&e.message))?"Faltan permisos: hay que publicar las reglas nuevas en Firebase.":"No se han podido guardar los cambios");return}
+  Object.assign(p0,patch);PR.ver++;S.resExcl="";SESC.al=null;S.preEd=false;S.ins=null;S.view="alumnos";PR.abiertas=true;render();
+  toast(p0.waEnv?"Preinscripción corregida. El enlace es el mismo: no hace falta volver a enviarlo":"Preinscripción corregida. Pulsa «Enviar por WhatsApp»")}
 /* Dirección: volver a reservar 48 h una preinscripción caducada (si los huecos siguen libres) */
 async function preRenovar(id){const p=PR.docs.find(x=>x.id===id);if(!p)return;S.resExcl=id;SESC.al=null;const mal=(p.clases||[]).map(c=>[c,preSinHueco(c)]).filter(x=>x[1]);S.resExcl="";SESC.al=null;
   if(mal.length){toast(`Ya no está libre: ${mal.map(([c,m])=>`${insClaseTxt(c)} (${m})`).join("; ")}. Anúlala y prepara otra.`);return}
@@ -3732,18 +3751,18 @@ function preArgosHecho(p){return !!p.argos||!!preRecibo(p)}
 const preBizumOk=p=>{const r=preRecibo(p);return !!r&&r.estado==="pagado"&&/bizum/i.test(r.forma||"")};
 /* pagado en Argos por otra vía (tarjeta, efectivo…) y la familia dice que también hizo Bizum: puede haber pagado dos veces */
 const preDoble=p=>{if(!p.bizum)return null;const r=preRecibo(p);return r&&r.estado==="pagado"&&!/bizum/i.test(r.forma||"")?r:null};
-function vPreLista(){if(!preDir())return "";preEscuchar();if(PR.err)return `<div class="aviso pend"><span>No se pueden leer las preinscripciones: hay que publicar las reglas nuevas en Firebase.</span></div>`;
+function vPreLista(){if(!preCen())return "";preEscuchar();if(PR.err)return `<div class="aviso pend"><span>No se pueden leer las preinscripciones: hay que publicar las reglas nuevas en Firebase.</span></div>`;
   const hace=sumaDias(todayISO(),-14),pend=p=>p.estado==="alta"&&!p.visto&&String(p.alta||"").slice(0,10)>=hace&&!(preArgosHecho(p)&&(!p.bizum||preBizumOk(p)));
-  const l=PR.docs.filter(p=>p.estado==="enviada"||p.estado==="completada"||p.estado==="procesando"||pend(p)).sort((a,b)=>(b.alta||b.completada||b.t||"").localeCompare(a.alta||a.completada||a.t||""));if(!l.length)return "";
+  const l=PR.docs.filter(p=>p.estado==="enviada"||p.estado==="completada"||p.estado==="procesando"||(preDir()&&pend(p))).sort((a,b)=>(b.alta||b.completada||b.t||"").localeCompare(a.alta||a.completada||a.t||""));if(!l.length)return "";
   const nAl=l.filter(pend).length,nEs=l.filter(p=>p.estado==="enviada"&&!preCaducada(p)).length,nCa=l.filter(preCaducada).length;
   const fila=p=>{const pr=p.primer||preProrrateo(p.importe,p.clases,p.inicio),dd=p.datos||{},ca=preCaducada(p);
     const est=p.estado==="alta"?`<span class="badge b-si">Dado de alta ${fmtFecha(String(p.alta).slice(0,10))}</span>`:p.estado==="enviada"?(ca?`<span class="badge b-no">Reserva caducada</span>`:`<span class="badge b-pend">Reservado hasta el ${preHasta(p.caducaMs)}</span>`):`<span class="badge b-pend">Dándose de alta…</span>`;
     const avisos=p.estado==="alta"?[preArgosHecho(p)||!cajaPrueba()?"":`Haz en Argos el primer recibo: <b>${pr?eur(pr.total):"—"}</b>`,preDoble(p)?(r=>`Ojo: en Argos ya consta pagado el recibo ${esc(r.numero||"")} (<b>${eur(+r.importe)}</b>, ${esc(r.forma||"otra forma de pago")}, ${fmtFecha(String(r.emitido).slice(0,10))}), y la familia dice que <b>también</b> ha hecho un Bizum de <b>${pr?eur(pr.total):""}</b> el ${fmtFecha(String(p.bizum).slice(0,10))}. Mira en el banco si ha llegado: si es así, ha pagado dos veces (devolverlo o descontarlo del siguiente recibo).`)(preDoble(p)):p.bizum&&!preBizumOk(p)?`La familia dice que ha pagado <b>${pr?eur(pr.total):""}</b> por Bizum el ${fmtFecha(String(p.bizum).slice(0,10))}: compruébalo en el banco${cajaPrueba()?"":" y cóbralo en Caja con «Bizum»"}`:""].filter(Boolean):[];
-    const btns=p.estado==="alta"?`${cajaPrueba()&&!preArgosHecho(p)?`<button class="btn small" data-act="preargos" data-id="${esc(p.id)}">Recibo hecho en Argos</button>`:""}${p.alumno&&S.alumnos.has(p.alumno)?`<button class="btn small" data-act="ir" data-id="${esc(p.alumno)}">Ver ficha</button>`:""}<button class="btn small" data-act="previsto" data-id="${esc(p.id)}">Visto</button>`
-      :p.estado==="enviada"?`${ca?`<button class="btn small" data-act="prerenovar" data-id="${esc(p.id)}">Reservar otras 48 h</button>`:""}${p.tel&&!ca?`<button class="btn small" data-act="prewa" data-id="${esc(p.id)}" title="Copia el mensaje y abre el chat de WhatsApp con ese número">Enviar por WhatsApp</button>`:""}${!ca?`<button class="btn small" data-act="precopiar" data-id="${esc(p.id)}">Copiar enlace</button>`:""}<button class="btn small" data-act="preanular" data-id="${esc(p.id)}">Anular</button>`
+    const btns=p.estado==="alta"&&!preDir()?"":p.estado==="completada"&&!preDir()?`<span class="note">Dirección la dará de alta</span>`:p.estado==="alta"?`${cajaPrueba()&&!preArgosHecho(p)?`<button class="btn small" data-act="preargos" data-id="${esc(p.id)}">Recibo hecho en Argos</button>`:""}${p.alumno&&S.alumnos.has(p.alumno)?`<button class="btn small" data-act="ir" data-id="${esc(p.alumno)}">Ver ficha</button>`:""}<button class="btn small" data-act="previsto" data-id="${esc(p.id)}">Visto</button>`
+      :p.estado==="enviada"?`${ca?`<button class="btn small" data-act="prerenovar" data-id="${esc(p.id)}">Reservar otras 48 h</button>`:""}<button class="btn small" data-act="preeditar" data-id="${esc(p.id)}" title="Corregir nombre, teléfono, horario, importe o fecha de inicio. El enlace sigue siendo el mismo">Editar</button>${p.tel&&!ca?`<button class="btn small${p.waEnv?"":" primary"}" data-act="prewa" data-id="${esc(p.id)}" title="Lo envía directamente desde el WhatsApp de Althea (956 40 56 98)">${p.waEnv?"Volver a enviar":"Enviar por WhatsApp"}</button>`:""}${!ca?`<button class="btn small" data-act="precopiar" data-id="${esc(p.id)}">Copiar enlace</button>`:""}<button class="btn small" data-act="preanular" data-id="${esc(p.id)}">Anular</button>`
       :p.estado==="completada"?`<button class="btn small primary" data-act="prealta" data-id="${esc(p.id)}">Dar de alta ahora</button>`:"";
     return `<div class="row" style="flex-wrap:wrap;gap:6px"><span class="grow" style="white-space:normal"><b>${esc(titulo(dd.nombre?insNombre(dd):p.nombre))}</b> ${est}<br>
-      <span class="note">${(p.clases||[]).map(insClaseTxt).map(esc).join(" · ")} · ${eur(p.importe)}/mes · empieza ${fmtFecha(p.inicio)}${pr?` · primer recibo ${preProrrTxt(pr)}`:""}${dd.tel?` · tel. ${esc(fmtTel(dd.tel))}`:""}</span>
+      <span class="note">${(p.clases||[]).map(insClaseTxt).map(esc).join(" · ")} · ${eur(p.importe)}/mes · empieza ${fmtFecha(p.inicio)}${pr?` · primer recibo ${preProrrTxt(pr)}`:""}${dd.tel?` · tel. ${esc(fmtTel(dd.tel))}`:p.tel&&p.estado==="enviada"?` · tel. ${esc(fmtTel(p.tel))}`:""}${p.estado==="enviada"&&p.waEnv?` · <span style="color:var(--ok,#1a7f37)">✓ WhatsApp enviado ${esc(fmtFecha(String(p.waEnv).slice(0,10)))} ${esc(String(p.waEnv).slice(11,16))}</span>`:""}${p.editado&&p.estado==="enviada"?` · <span class="note">corregida ${esc(fmtFecha(String(p.editado).slice(0,10)))}</span>`:""}</span>
       ${avisos.map(a=>`<br><span style="color:var(--warn)">${a}</span>`).join("")}</span>${btns}</div>`};
   const res=[nAl?`${nAl} alta${nAl===1?"":"s"} nueva${nAl===1?"":"s"}`:"",nEs?`${nEs} esperando a la familia`:"",nCa?`${nCa} caducada${nCa===1?"":"s"}`:""].filter(Boolean).join(" · ");
   return `<details class="aviso ${nAl?"pend":"info"} fh" style="display:block" ${PR.abiertas||nAl?"open":""}><summary><b>Preinscripciones por enlace:</b> ${res}</summary><div class="fhl">${l.map(fila).join("")}</div></details>`}
@@ -4203,7 +4222,7 @@ function semBusRes(){const q=nzBus(S.semQ);if(q.length<2)return "";const ws=q.sp
     return `<div class="row" style="align-items:flex-start;flex-wrap:wrap"><a href="#" data-act="ir" data-id="${esc(id)}" style="min-width:200px"><b>${esc(titulo(a.nombre))}</b></a>
       <span class="grow" style="white-space:normal">${a.baja?`<span class="badge b-off">De baja desde ${fmtFecha(String(a.baja).slice(0,10))}</span> `:""}${!a.baja&&(a.clases||[]).length?`<b>Ahora:</b> ${esc(a.clases.map(regCl).join(" · "))}`:!a.baja?`<span class="note">Sin clases ahora</span>`:""}
       ${ant.length?`<br><span class="note"><b>Antes:</b> ${ant.map(x=>esc(horAntTxt(x))+" ("+horAntFechas(x)+")").join(" · ")}</span>`:a.baja||!(a.clases||[]).length?`<br><span class="note">Sin horarios anteriores guardados</span>`:""}</span></div>`}).join("")}
-function vSemBus(){if(S.role!=="dir"||esMos())return "";
+function vSemBus(){if(S.role!=="dir")return "";/* 14/12/2026: también el mostrador */
   return `<div style="margin:6px 0 8px"><input type="search" id="sem-q" placeholder="Buscar alumno (también de baja) para ver qué días venía…" value="${esc(S.semQ||"")}" style="width:100%;max-width:520px" autocomplete="off"><div id="sem-res" class="fhl" style="margin-top:4px">${semBusRes()}</div></div>`}
 document.addEventListener("change",e=>{const t=e.target;if(t&&t.dataset&&t.dataset.watel){S.waTelAl=S.waTelAl||{};S.waTelAl[t.dataset.watel]=t.value}});
 document.addEventListener("input",e=>{const t=e.target;if(t&&t.id==="sem-q"){S.semQ=t.value;const b=document.getElementById("sem-res");if(b)b.innerHTML=semBusRes()}});
@@ -4299,7 +4318,7 @@ function vAlumnos(){
   const items=list.map(([id,a])=>{
     const sin=a.faltas.filter(f=>f.recuperada!=="si").length;
     return `<button class="li" data-act="sel" data-id="${id}" aria-current="${S.sel===id}">${avatarAl(a)}<span class="grow">${esc(a.nombre)}</span>${marcaRec(a)}${marcaCuad(a)}${S.role==="dir"&&necesitaRecibo(a)?`<span class="badge b-pend" title="Tiene horario y no tiene recibo de este mes">sin recibo</span>`:""}${S.role==="dir"&&a.baja?`<span class="badge b-off" title="Dado de baja el ${fmtFecha(a.baja)}">baja</span>`:""}${S.role==="dir"&&a.argos&&a.argos!=="activo"&&a.argos!=="sueltas"?`<span class="badge b-off" title="No está activo en Argos">${a.argos==="baja"?"baja":"no en Argos"}</span>`:""}${sin?`<span class="badge b-no" title="Faltas sin recuperar">${sin}</span>`:""}<small>${a.clases.length? a.clases.length+" h/sem":"sin horario"}</small></button>`}).join("")||`<div class="empty">${S.alumnos.size?`Ningún alumno coincide con «${esc(S.q)}».`:"Todavía no tienes alumnos asignados."}</div>`;
-  return `<div class="bar"><h2>${S.role==="profe"?"Tus alumnos":"Alumnos"}</h2><span style="display:flex;gap:8px;flex-wrap:wrap">${S.role==="dir"&&!S.pv?`<button class="btn" data-act="kiosko">Nueva inscripción (tablet)</button><button class="btn" data-act="vcf" title="Archivo de contactos para importar en Contactos de Google (mostradoraltheaformacion@gmail.com): aparecen en el iPhone y en WhatsApp">Contactos para WhatsApp</button>`:""}${S.role==="dir"&&!S.pv&&!esMos()?`<button class="btn" data-vl="abrir">Vales regalo</button>`:""}${preDir()?`<button class="btn" data-act="prenueva">Preinscripción por enlace</button>`:""}<button class="btn primary ed" data-act="nuevo">Nuevo alumno</button></span></div>${vPreLista()}
+  return `<div class="bar"><h2>${S.role==="profe"?"Tus alumnos":"Alumnos"}</h2><span style="display:flex;gap:8px;flex-wrap:wrap">${S.role==="dir"&&!S.pv?`<button class="btn" data-act="kiosko">Nueva inscripción (tablet)</button><button class="btn" data-act="vcf" title="Archivo de contactos para importar en Contactos de Google (mostradoraltheaformacion@gmail.com): aparecen en el iPhone y en WhatsApp">Contactos para WhatsApp</button>`:""}${S.role==="dir"&&!S.pv&&!esMos()?`<button class="btn" data-vl="abrir">Vales regalo</button>`:""}${preCen()?`<button class="btn" data-act="prenueva">Preinscripción por enlace</button>`:""}<button class="btn primary ed" data-act="nuevo">Nuevo alumno</button></span></div>${vPreLista()}
   <div class="split">
     ${S.role==="profe"?`<div style="grid-column:1/-1">${vAP("nuevo",null)}</div>`:""}
     <div class="panel"><div style="padding:10px"><input type="search" id="q" placeholder="Buscar por nombre…" value="${esc(S.q)}" style="width:100%" aria-label="Buscar alumno"></div>${chipsAnt}<div class="list">${items}</div></div>
@@ -5064,18 +5083,23 @@ document.addEventListener("click",async e=>{
   else if(act==="ksalir"){S.kSalir=!S.kSalir;render();const i=$("#k-pin2");if(i)i.focus()}
   else if(act==="ksalirok"){if(S.kiosk&&digitos(($("#k-pin2")||{}).value)===S.kiosk.pin){S.kSalir=false;salirKiosko()}else toast("PIN incorrecto")}
   else if(act==="insaddclase"&&S.ins){insAddClase()}
-  else if(act==="prenueva"&&preDir()){preNueva()}
-  else if(act==="precancelar"){S.preEd=false;S.ins=null;render()}
-  else if(act==="precrear"&&preDir()&&S.ins){t.disabled=true;await preCrear();t.disabled=false}
+  else if(act==="prenueva"&&preCen()){preNueva()}
+  else if(act==="precancelar"){S.preEd=false;S.ins=null;if(S.resExcl){S.resExcl="";SESC.al=null}render()}
+  else if(act==="preeditar"&&preCen()){preEditar(t.dataset.id)}
+  else if(act==="precrear"&&preCen()&&S.ins){t.disabled=true;await preCrear();t.disabled=false}
   /* 10/11/2026: «Enviar por WhatsApp» no siempre metía el texto (WhatsApp de escritorio a veces abre el chat vacío).
      Ahora copia el mensaje antes de abrir el chat: si sale vacío, se pega con Ctrl+V y se envía. */
-  else if(act==="prewa"&&preDir()){const p=PR.docs.find(x=>x.id===t.dataset.id);if(!p||!p.tel)return;const msg=preMsg(p);let cop=false;try{await navigator.clipboard.writeText(msg);cop=true}catch(_){}
+  else if(act==="prewa"&&preCen()){const p=PR.docs.find(x=>x.id===t.dataset.id);if(!p||!p.tel)return;
+    if(p.waEnv&&!confirm("Ya se envió el "+fmtFecha(String(p.waEnv).slice(0,10))+". ¿Enviarla otra vez?"))return;
+    if(typeof preWaApi==="function"&&typeof WA_API!=="undefined"&&WA_API){t.disabled=true;const r=await preWaApi(p);t.disabled=false;if(r.ok)return;
+      toast("No se ha podido enviar directo ("+String(r.err||"").slice(0,80)+"). Se abre WhatsApp como siempre.")}
+    const msg=preMsg(p);let cop=false;try{await navigator.clipboard.writeText(msg);cop=true}catch(_){}
     window.open(`https://wa.me/34${digitos(p.tel).slice(-9)}?text=${encodeURIComponent(msg)}`,"_blank","noopener");
     toast(cop?"Abriendo WhatsApp. El mensaje ya está copiado: si el chat sale vacío, pulsa Ctrl+V y envía":"Abriendo WhatsApp…")}
-  else if(act==="precopiar"&&preDir()){const p=PR.docs.find(x=>x.id===t.dataset.id);if(p){try{await navigator.clipboard.writeText(preMsg(p));toast("Mensaje con el enlace copiado")}catch(_){prompt("Copia el mensaje:",preMsg(p))}}}
-  else if(act==="preanular"&&preDir()){if(confirm("¿Anular esta preinscripción? El enlace dejará de funcionar.")){try{await S.db.doc("preins/"+t.dataset.id).update({estado:"anulada",anulada:nowISO()});render();toast("Preinscripción anulada")}catch(_){toast("No se ha podido anular")}}}
+  else if(act==="precopiar"&&preCen()){const p=PR.docs.find(x=>x.id===t.dataset.id);if(p){try{await navigator.clipboard.writeText(preMsg(p));toast("Mensaje con el enlace copiado")}catch(_){prompt("Copia el mensaje:",preMsg(p))}}}
+  else if(act==="preanular"&&preCen()){if(confirm("¿Anular esta preinscripción? El enlace dejará de funcionar.")){try{await S.db.doc("preins/"+t.dataset.id).update({estado:"anulada",anulada:nowISO()});render();toast("Preinscripción anulada")}catch(_){toast("No se ha podido anular")}}}
   else if(act==="prealta"&&preDir()){t.disabled=true;await preAlta(t.dataset.id);t.disabled=false}
-  else if(act==="prerenovar"&&preDir()){t.disabled=true;await preRenovar(t.dataset.id);t.disabled=false}
+  else if(act==="prerenovar"&&preCen()){t.disabled=true;await preRenovar(t.dataset.id);t.disabled=false}
   else if(act==="preargos"&&preDir()){try{await S.db.doc("preins/"+t.dataset.id).update({argos:nowISO()});toast("Apuntado")}catch(_){toast("No se ha podido guardar")}}
   else if(act==="previsto"&&preDir()){try{await S.db.doc("preins/"+t.dataset.id).update({visto:nowISO()})}catch(_){toast("No se ha podido guardar")}}
   else if(act==="prebizum"&&S.screen==="pre"){t.disabled=true;await preBizumHecho()}
@@ -5660,7 +5684,7 @@ function onLink(){
   if(S.esDir)arrancarDireccion(db);else arrancarCuenta(db,user);
 })();
 </script>
-<script src="gestion.js?v=13dic-v283"></script>
+<script src="gestion.js?v=14dic-v285"></script>
 
 
 </body></html>

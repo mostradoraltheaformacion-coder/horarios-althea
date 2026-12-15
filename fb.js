@@ -359,7 +359,10 @@ async function cargarPerfil(){
   const cu=c.data();let k;
   try{k=await getDoc(doc(fs,"claves/"+cu.usuario))}catch(e){throw new Error("caducada")}
   if(!k.exists())throw new Error("caducada");const kd=k.data();
-  Object.assign(CU,{uid:u.uid,usuario:cu.usuario,rol:kd.rol,alumno:kd.alumno||"",profe:kd.profe||"",nombre:kd.nombre||""});
+  /* 15/12/2026 (titular): Ainea entra con su mismo usuario como ENCARGADA (como el mostrador, más descuadres, avisos y pendientes;
+     sin contabilidad). Con «Mi parte de profesora» vuelve a su vista de profesora (fichar, sus nóminas). Se recuerda en este dispositivo. */
+  let enc=false;if(kd.rol==="profe"&&kd.profe==="Ainea"){try{enc=localStorage.getItem("altheaModoAinea")!=="profe"}catch(_){enc=true}}
+  Object.assign(CU,{uid:u.uid,usuario:cu.usuario,rol:enc?"mos":kd.rol,enc,alumno:kd.alumno||"",profe:kd.profe||"",nombre:enc?"Ainea":(kd.nombre||"")});
   if(kd.rol==="alumno"&&!kd.activado){try{await updateDoc(doc(fs,"claves/"+cu.usuario),{activado:true})}catch(e){console.warn("activado",e)}}
 }
 async function asegurarCuenta(u,c){

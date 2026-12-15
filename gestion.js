@@ -345,7 +345,7 @@ const selQuien=(id,lab,sinDef)=>`<label class="f" style="flex:1 1 160px">${lab||
 const leerQuien=id=>{const v=(($("#"+id)||{}).value)||"";if(!v){toast("Elige quién lo hace");return null}lsSet("althea.quien",v);return v};
 const r2=n=>Math.round(n*100)/100;
 function cajaEscuchar(){
-  const desde=sumaDias(todayISO(),esMos()?-7:-62);if(GC.sub&&GC.desde===desde)return;if(GC.sub)try{GC.sub()}catch(_){}
+  const desde=sumaDias(todayISO(),esMos()&&!esEnc()?-7:-62);if(GC.sub&&GC.desde===desde)return;if(GC.sub)try{GC.sub()}catch(_){}
   GC.desde=desde;GC.sub=S.db.collection("caja").where("dia",">=",desde).onSnapshot(s=>{GC.docs=s.docs.map(d=>({id:d.id,...d.data()}));GC.ok=true;GC.err="";cajaAGastos();if(S.view==="descuadres")gbRefrescar();if(S.view==="caja")cajaRefrescar()},
     e=>{GC.ok=true;GC.err="No se puede leer la caja: faltan permisos en la base de datos (hay que publicar las reglas nuevas en Firebase).";if(S.view==="caja")cajaRefrescar()});
   if(!GC.subCon)GC.subCon=S.db.doc("config/cajaConceptos").onSnapshot(d=>{GC.con=d.exists?d.data():null;if(S.view==="caja")cajaRefrescar()},()=>{GC.con=null});
@@ -764,7 +764,7 @@ function wavPinta(){const ov=document.getElementById("wav-ov");if(!ov)return;con
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
       ${WAV.env?`<span class="note">${WAV.env}</span>`:`<button class="btn primary" data-wav="enviar" ${sel.length?"":"disabled"}>Enviar a ${sel.length} familia${sel.length===1?"":"s"}</button>`}
       <button class="btn" data-wav="cerrar">${WAV.fin?"Cerrar":"Cancelar"}</button></div>`}
-function abrirAvisoCancel(p,f){if(S.role!=="dir"){toast("Solo dirección");return}
+function abrirAvisoCancel(p,f){if(S.role!=="dir"||(esMos()&&!esEnc())){toast("Solo dirección");return}
   Object.assign(WAV,{p:EQUIPO.includes(p)?p:EQUIPO[0],f:f&&f>=todayISO()?f:todayISO(),horas:new Set(),no:new Set(),tel:{},res:{},env:"",fin:false});
   const old=document.getElementById("wav-ov");if(old)old.remove();
   const ov=document.createElement("div");ov.id="wav-ov";ov.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9998;display:flex;align-items:center;justify-content:center;padding:16px";
@@ -3771,8 +3771,8 @@ function descItems(){const out=[],add=x=>{x.k=hashTxt(x.src);out.push(x)},desde=
   for(const x of out)x.res=G[x.k]||x.resDe||null;
   return out.sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha))||Math.abs(b.imp)-Math.abs(a.imp))}
 const descPend=()=>{try{return descVer()&&GB.ok?descItems().filter(x=>!x.res).length:0}catch(_){return 0}};
-const descVer=()=>gbVer()||(typeof esPlus==="function"&&esPlus())||!!(S.pv&&S.pv.rol==="profe"&&typeof PROFE_PLUS!=="undefined"&&PROFE_PLUS.includes(S.pv.profe));
-function vDescuadres(){if(!descVer())return `<div class="empty">Solo dirección.</div>`;if(!gbVer()&&typeof PLUS!=="undefined"&&!PLUS.m)return `<div class="empty">${PLUS.err?esc(PLUS.err):"Cargando…"}</div>`;return conTodos(vDescuadres0)}
+const descVer=()=>gbVer()||(typeof esPlus==="function"&&esPlus())||(typeof esEnc==="function"&&esEnc())||!!(S.pv&&S.pv.rol==="profe"&&typeof PROFE_PLUS!=="undefined"&&PROFE_PLUS.includes(S.pv.profe));
+function vDescuadres(){if(!descVer())return `<div class="empty">Solo dirección.</div>`;if(!gbVer()&&!esEnc()&&typeof PLUS!=="undefined"&&!PLUS.m)return `<div class="empty">${PLUS.err?esc(PLUS.err):"Cargando…"}</div>`;return conTodos(vDescuadres0)}
 function vDescuadres0(){gbEscuchar();cajaEscuchar();
   if(!GB.ok)return `<div class="empty">Cargando…</div>`;
   const all=descItems(),q=nzC(DQ.q).normalize("NFD").replace(/[̀-ͯ]/g,""),qn=gtNum(DQ.q);
@@ -4238,7 +4238,7 @@ function pdContar(){if(S.role!=="dir"||esMos())return 0;if(PD.cache&&Date.now()-
 /* 12/12/2026 (titular): lo que contestan las familias al 956 40 56 98 (número que solo envía). La función de Google les responde
    sola remitiéndoles al 685 950 732 y guarda el mensaje en waEntrantes; aquí sale en Pendientes hasta marcarlo como leído. */
 const WE={docs:[],sub:null,err:false};
-function waEntEscuchar(){if(WE.sub||!S.db||S.role!=="dir"||(typeof esMos==="function"&&esMos()))return;
+function waEntEscuchar(){if(WE.sub||!S.db||S.role!=="dir"||(typeof esMos==="function"&&esMos()&&!esEnc()))return;
   try{WE.sub=S.db.collection("waEntrantes").where("leido","==",false).onSnapshot(s=>{WE.docs=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(+b.ts||0)-(+a.ts||0));WE.err=false;PD.cache=null;if(S.view==="pendientes")render()},()=>{WE.err=true})}catch(_){}}
 setInterval(()=>{try{waEntEscuchar()}catch(_){}},5000);
 function waEntQuien(de){const t=tel9(String(de||""));if(t.length!==9)return [];const out=[],ob=[];
@@ -4256,7 +4256,19 @@ function vWaEntrantes(){if(!WE.docs.length)return "";
 document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.closest("[data-wein]");if(!t||S.role!=="dir")return;e.preventDefault();t.disabled=true;
   try{await S.db.doc("waEntrantes/"+t.dataset.wein).update({leido:true,leidoPor:quienSoy(),leidoT:nowISO()});WE.docs=WE.docs.filter(x=>x.id!==t.dataset.wein);PD.cache=null;render()}
   catch(_){t.disabled=false;toast("No se ha podido marcar: faltan permisos (reglas de waEntrantes)")}});
-function vPendientes(){if(S.role!=="dir"||esMos())return `<div class="empty">Solo dirección.</div>`;
+/* 15/12/2026: Pendientes de la encargada (Ainea): respuestas de las familias al WhatsApp de avisos, descuadres, avisos de las
+   profesoras y preinscripciones. Nada de banco, gastos, facturación, asesoría ni costes. */
+function pdEncItems(){const L=[];try{gbEscuchar();cajaEscuchar()}catch(_){}try{if(typeof avEscuchar==="function")avEscuchar()}catch(_){}
+  const nd=pdTry(()=>descPend(),0);if(nd)L.push([`${nd} descuadre${nd===1?"":"s"} por revisar`,"Diferencias de caja, tarjeta o cobros sin explicar.","descuadres"]);
+  const na=pdTry(()=>avAbiertos().length,0);if(na)L.push([`${na} aviso${na===1?"":"s"} de las profesoras`,"Reducciones, bajas o cambios que avisan las profesoras: compruébalos y ciérralos.","avisos"]);
+  const pr=pdTry(()=>PR.docs.filter(p=>p.estado==="enviada"&&preCaducada(p)).length,0);if(pr)L.push([`${pr} preinscripci${pr===1?"ón caducada":"ones caducadas"}`,"La familia no la completó en 48 h: vuelve a reservarla o anúlala.","alumnos"]);
+  return L}
+function pdContarEnc(){waEntEscuchar();return pdEncItems().length+(typeof WE!=="undefined"?WE.docs.length:0)}
+function vPendEnc(){waEntEscuchar();const L=pdEncItems(),nada=!L.length&&!WE.docs.length;
+  return `<div class="bar"><h2>Pendientes</h2><span class="legend note">${nada?"":`${L.length+WE.docs.length} cosa${L.length+WE.docs.length===1?"":"s"} por hacer`}</span></div>
+  ${nada?`<div class="panel"><div class="empty">✓ Todo al día.</div></div>`:""}${vWaEntrantes()}
+  ${L.length?`<div class="panel" style="padding:0;overflow:hidden">${L.map(([tit,txt,v])=>`<div class="row" style="flex-wrap:wrap;gap:8px;padding:10px 12px;border-top:1px solid var(--line);align-items:center"><span class="grow" style="min-width:220px"><b>${esc(tit)}</b><br><span class="note">${esc(txt)}</span></span><button class="btn small primary" data-pd="${v}">Ir</button></div>`).join("")}</div>`:""}`}
+function vPendientes(){if(typeof esEnc==="function"&&esEnc())return vPendEnc();if(S.role!=="dir"||esMos())return `<div class="empty">Solo dirección.</div>`;
   waEntEscuchar();
   const T=pdTarjetas(),P=pdPaneles();PD.cache=T.filter(x=>!x.info).length+P.length+WE.docs.length;PD.t=Date.now();
   const G=[["banco","Banco, gastos y documentos"],["caja","Caja"],["fact","Facturación"],["ase","Asesoría"],["rec","Recibos, horas extra y horarios"],["vales","Vales regalo"],["seg","Seguridad"]];
@@ -4387,7 +4399,7 @@ function vAyudaAse(abierto){let o=abierto;try{const v=localStorage.getItem("alth
    recibo se cambia a mano en Argos; los cambios de horario los hace dirección. Después se cierra el aviso.
    Datos: avisosProf/<id> = {profe, uid, alumno, nombre, tipo, d:{…}, nota, t, estado:"abierto"|"cerrado"|"anulado", cierre:{t,por,nota}} */
 const AV={docs:[],sub:null,ok:false,err:"",modo:""};
-const avDir=()=>(S.role==="dir"&&!esMos())||esPlus();
+const avDir=()=>(S.role==="dir"&&!esMos())||esPlus()||esEnc();
 function avEscuchar(){const modo=avDir()?"todo":S.role==="profe"&&S.myProfe?"p:"+S.myProfe:"";if(!modo||!S.db)return;if(AV.sub&&AV.modo===modo)return;
   try{AV.sub&&AV.sub()}catch(_){}AV.modo=modo;let c=S.db.collection("avisosProf");if(modo!=="todo")c=c.where("profe","==",S.myProfe);
   AV.sub=c.onSnapshot(s=>{AV.docs=s.docs.map(d=>({id:d.id,...d.data()})).sort((x,y)=>String(y.t).localeCompare(String(x.t)));AV.ok=true;AV.err="";avTab();
@@ -4483,7 +4495,7 @@ document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.c
   if(k==="enviar"){if(S.pv){toast("Vista previa: no se envía nada");return}t.disabled=true;await avEnviar(t.dataset.id);t.disabled=false;return}
   if(k==="anular"){if(!confirm("¿Anular este aviso?"))return;try{await S.db.doc("avisosProf/"+t.dataset.i).update({estado:"anulado",cierre:{t:nowISO(),por:S.myProfe||quienSoy(),nota:"Anulado por la profesora"}})}catch(_){toast("No se ha podido anular")}return}
   if(k==="cerrar"){const n=(document.getElementById("av-cn-"+t.dataset.i)||{}).value||"";t.disabled=true;
-    try{await S.db.doc("avisosProf/"+t.dataset.i).update({estado:"cerrado",cierre:{t:nowISO(),por:esPlus()?"Ainea":quienSoy(),nota:n.trim()}});toast("Aviso cerrado")}catch(_){t.disabled=false;toast("No se ha podido cerrar")}}});
+    try{await S.db.doc("avisosProf/"+t.dataset.i).update({estado:"cerrado",cierre:{t:nowISO(),por:esPlus()||esEnc()?"Ainea":quienSoy(),nota:n.trim()}});toast("Aviso cerrado")}catch(_){t.disabled=false;toast("No se ha podido cerrar")}}});
 
 /* ============================================================================================
    30/11/2026 (titular): VALES REGALO para un evento solidario (bono de 3 sesiones de refuerzo, sin logopedia).

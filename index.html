@@ -400,7 +400,7 @@ details.fh{display:block}details.fh summary{cursor:pointer}
 </main>
 <div id="layer"></div>
 <script>window.__fbListo=new Promise(r=>{window.__fbResolver=r});window.__preListo=new Promise(r=>{window.__preResolver=r})</script>
-<script type="module" src="fb.js?v=15dic-v286"></script>
+<script type="module" src="fb.js?v=15dic-v287"></script>
 <script>
 const DIAS=["Lunes","Martes","Miércoles","Jueves","Viernes"];
 const HORAS=["10-11","11-12","3-4","4-5","5-6","6-7","7-8","8-9","9-10"];
@@ -1308,7 +1308,7 @@ function idPorNombre(n){n=n.replace(/\s+/g," ").trim().toUpperCase();for(const [
 
 
 /* ---------- vistas ---------- */
-const APP_VER="15dic-v286";
+const APP_VER="15dic-v287";
 /* Desplegables (<details>): la app vuelve a dibujar la pantalla cada vez que llegan datos, y se cerraban solos. Se recuerda lo que
    la usuaria abre o cierra (por el texto del título, sin números) y se respeta al volver a dibujar (08/11/2026). */
 const DET={};const detKey=d=>{const sm=d.querySelector("summary");return sm?sm.textContent.replace(/[\d.,€]+/g,"").replace(/\s+/g," ").trim().slice(0,60):""};
@@ -2740,14 +2740,14 @@ function formMover(a,cb){
   if(!cb.mvTipo)return h+`<p style="margin:0"><b>¿Es solo una vez, para siempre, o avisa de que no viene?</b></p>${seg}`;
   /* 17/11/2026 (titular): avisa de que no viene un día y no pide recuperarla: su plaza queda libre (y, con las profesoras
      de sesiones a medida, la ve la lista de espera). */
-  if(cb.mvTipo==="noviene")return h+seg+`<label class="f">Clase del<input type="date" id="mv-fde" value="${cb.fDe}" min="${hoy}"></label>
+  if(cb.mvTipo==="noviene")return h+seg+`<label class="f">Clase del<input type="date" id="mv-fde" value="${cb.fDe}" min="${mvMin()}"></label>
     <label class="f">Nota (opcional)<textarea id="mv-nota" maxlength="300" placeholder="Por ejemplo: avisa su madre por WhatsApp">${esc(cb.nota||"")}</textarea></label>
     <p class="note" style="margin:0">Ese día no cuenta como clase suya y su plaza queda libre${FLEX.has(cb.p)?": a las familias en lista de espera con "+esc(cb.p)+" les sale el hueco":""}. No se le guarda para recuperar. Si cambia de idea, se puede deshacer desde la hora en Semana.</p>
     <button class="btn primary" data-act="mvok">Dejar su plaza libre ese día</button>`;
   h+=seg;if(esDir&&cb.mvTipo==="fijo")h+=`<div class="aviso pend" style="display:block"><b>Para siempre:</b> se cambia su horario fijo, todas las semanas.</div>`;
   const fijo=cb.mvTipo==="fijo", dia=fijo?cb.aDia:diaDe(cb.fA);
   if(fijo)h+=`<label class="f">Nuevo día de la semana<select id="mv-dia">${selOpts(DIAS,cb.aDia)}</select></label>`;
-  else h+=`<div class="r2" style="display:flex;gap:8px;flex-wrap:wrap"><label class="f" style="flex:1 1 150px">Clase del<input type="date" id="mv-fde" value="${cb.fDe}" min="${hoy}"></label><label class="f" style="flex:1 1 150px">Pasa al<input type="date" id="mv-fa" value="${cb.fA}" min="${hoy}"></label></div>`;
+  else h+=`<div class="r2" style="display:flex;gap:8px;flex-wrap:wrap"><label class="f" style="flex:1 1 150px">Clase del<input type="date" id="mv-fde" value="${cb.fDe}" min="${mvMin()}"></label><label class="f" style="flex:1 1 150px">Pasa al<input type="date" id="mv-fa" value="${cb.fA}" min="${mvMin()}"></label></div>`;
   h+=`<label class="f">Profesora<select id="mv-profe">${selOpts(EQUIPO,B)}</select></label>`;
   if(FLEX.has(B)){if(!tramosDe(B,dia).length)h+=`<p class="note" style="margin:0;color:var(--bad)">${esc(B)} no trabaja los ${String(dia).toLowerCase()}.</p>`;
     else h+=`<div style="display:flex;gap:8px;flex-wrap:wrap"><label class="f" style="flex:1 1 140px">Empieza<select id="mv-ini">${opcionesHora(B,dia,cb.aIni)}</select></label><label class="f" style="flex:1 1 140px">Tipo de sesión<select id="mv-tses">${opcionesTipo(cb.aTipo||"60")}</select></label></div>`}
@@ -2766,7 +2766,8 @@ function aplicaFijo(a,de,aa){
 }
 async function noViene(a,c,cb){
   const hoy=todayISO(),A=cb.p,f=cb.fDe;
-  if(!f||f<hoy){toast("Elige una fecha de hoy en adelante");return}
+  if(!f){toast("Elige la fecha");return}
+  if(!mvPasadoOk([f]))return;
   if(diaDe(f)!==cb.cDia){toast(`La fecha tiene que ser un ${cb.cDia.toLowerCase()}`);return}
   if(festivoDe(f)){toast("Ese día no hay clase");return}
   if(S.role==="profe"&&A!==S.myProfe)return;
@@ -2794,6 +2795,13 @@ async function deshacerNoViene(rid,tok){
   if(window.__plazas&&(S.plazas||[]).some(x=>x&&x.id==="S_"+rid))window.__plazas.quitar("S_"+rid).catch(()=>{});
   render();if(S.cell)drawCell();toast("Deshecho: vuelve a tener su clase ese día");
 }
+/* 15/12/2026: dirección, mostrador y encargada pueden apuntar cambios ya pasados (hasta 45 días atrás), con confirmación.
+   Las profesoras, solo de hoy en adelante. */
+const mvMin=()=>S.role==="dir"?sumaDias(todayISO(),-45):todayISO();
+function mvPasadoOk(fs){const hoy=todayISO(),min=mvMin(),f=fs.filter(Boolean);
+  if(f.some(x=>x<min)){toast(S.role==="dir"?"Solo se pueden apuntar cambios de los últimos 45 días":"Elige fechas de hoy en adelante");return false}
+  const p=f.filter(x=>x<hoy);if(!p.length)return true;
+  return confirm("Vas a apuntar un cambio con fecha ya pasada ("+p.map(x=>fmtFecha(x)).join(", ")+").\n\nSe guarda como si se hubiera hecho ese día. Revisa después la asistencia de esos días.\n\n¿Seguir?")}
 async function moverClase(){
   const cb=S.cb,a=cb&&S.alumnos.get(cb.id);if(!a)return;
   const c=a.clases.find(c=>c.dia===cb.cDia&&c.hora===cb.h&&c.profe===cb.p);if(!c)return;
@@ -2801,7 +2809,7 @@ async function moverClase(){
   if(cb.mvTipo==="noviene")return noViene(a,c,cb);
   const A=cb.p,B=cb.aProfe,x=sesDe(a,c),fijo=cb.mvTipo==="fijo",dia=fijo?cb.aDia:diaDe(cb.fA),hoy=todayISO();
   if(!fijo){if(diaDe(cb.fDe)!==cb.cDia){toast(`La fecha de la clase tiene que ser un ${cb.cDia.toLowerCase()}`);return}
-    if(cb.fDe<hoy||cb.fA<hoy){toast("Elige fechas de hoy en adelante");return}
+    if(!mvPasadoOk([cb.fDe,cb.fA]))return;
     if(!DIAS.includes(dia)){toast("Elige un día de lunes a viernes");return}
     if(festivoDe(cb.fA)){toast("Ese día no hay clase");return}}
   let aObj;
@@ -5692,7 +5700,7 @@ function onLink(){
   if(S.esDir)arrancarDireccion(db);else arrancarCuenta(db,user);
 })();
 </script>
-<script src="gestion.js?v=15dic-v286"></script>
+<script src="gestion.js?v=15dic-v287"></script>
 
 
 </body></html>

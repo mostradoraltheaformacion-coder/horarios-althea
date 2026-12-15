@@ -400,7 +400,7 @@ details.fh{display:block}details.fh summary{cursor:pointer}
 </main>
 <div id="layer"></div>
 <script>window.__fbListo=new Promise(r=>{window.__fbResolver=r});window.__preListo=new Promise(r=>{window.__preResolver=r})</script>
-<script type="module" src="fb.js?v=15dic-v287"></script>
+<script type="module" src="fb.js?v=15dic-v288"></script>
 <script>
 const DIAS=["Lunes","Martes","Miércoles","Jueves","Viernes"];
 const HORAS=["10-11","11-12","3-4","4-5","5-6","6-7","7-8","8-9","9-10"];
@@ -1308,7 +1308,7 @@ function idPorNombre(n){n=n.replace(/\s+/g," ").trim().toUpperCase();for(const [
 
 
 /* ---------- vistas ---------- */
-const APP_VER="15dic-v287";
+const APP_VER="15dic-v288";
 /* Desplegables (<details>): la app vuelve a dibujar la pantalla cada vez que llegan datos, y se cerraban solos. Se recuerda lo que
    la usuaria abre o cierra (por el texto del título, sin números) y se respeta al volver a dibujar (08/11/2026). */
 const DET={};const detKey=d=>{const sm=d.querySelector("summary");return sm?sm.textContent.replace(/[\d.,€]+/g,"").replace(/\s+/g," ").trim().slice(0,60):""};
@@ -1368,7 +1368,7 @@ function render0(){
   if(S.view==="fichajes"){if(S.role==="dir"&&!S.pv){app.innerHTML=vFichajes();return}S.view="semana"}
   document.body.classList.toggle("plus",esPlus());if(esPlus()){plusEscuchar();try{gbEscuchar();cajaEscuchar()}catch(_){}}
   if(S.role!=="dir"&&!(S.view==="descuadres"&&esPlus())&&(S.view==="argos"||S.view==="accesos"||S.view==="calendario"||S.view==="recibos"||S.view==="tarifas"||S.view==="caja"||S.view==="cobros"||S.view==="gastos"||S.view==="descuadres"||S.view==="facturacion"||S.view==="pendientes"))S.view="semana";
-  if(esMos()&&["argos","accesos","calendario","recibos","mensajes","tarifas","gastos","descuadres","facturacion","pendientes"].includes(S.view))S.view="semana";
+  if(esMos()&&["argos","accesos","calendario","recibos","mensajes","tarifas","gastos","descuadres","facturacion","pendientes"].includes(S.view)&&!(esEnc()&&(S.view==="descuadres"||S.view==="pendientes")))S.view="semana";
   if(S.view==="recibos"){app.innerHTML=vRecibosDir();return}
   if(S.view==="tarifas"){app.innerHTML=vTarifas();return}
   if(S.view==="registro"){if(S.role==="dir"&&!esMos()){app.innerHTML=vRegistro();return}S.view="semana"}
@@ -5492,7 +5492,7 @@ const esMos=()=>!!(window.__fb&&window.__fb.CU&&window.__fb.CU.rol==="mos");
 /* 15/12/2026: Ainea como encargada (cuenta de profesora en modo mostrador + descuadres, avisos y pendientes) */
 const esEnc=()=>!!(window.__fb&&window.__fb.CU&&window.__fb.CU.enc);
 function modoAinea(m){try{if(m==="profe")localStorage.setItem("altheaModoAinea","profe");else localStorage.removeItem("altheaModoAinea")}catch(_){}location.reload()}
-document.head.insertAdjacentHTML("beforeend",'<style>body.mos #t-recibos,body.mos #t-tarifas,body.mos #t-gastos,body.mos #t-desc,body.mos #t-pend,body.mos #t-fact,body.mos #t-argos,body.mos #t-accesos,body.mos #t-calendario,body.mos #t-mensajes,body.mos #delbox{display:none!important}body.mos.enc #t-desc,body.mos.enc #t-pend,body.mos.enc #t-avisos{display:inline-block!important}</style>');
+document.head.insertAdjacentHTML("beforeend",'<style>body.mos #t-recibos,body.mos #t-tarifas,body.mos #t-gastos,body.mos #t-desc,body.mos #t-pend,body.mos #t-fact,body.mos #t-argos,body.mos #t-accesos,body.mos #t-calendario,body.mos #t-mensajes,body.mos #delbox{display:none!important}body.mos.enc #t-desc:not(.gx),body.mos.enc #t-pend:not(.gx),body.mos.enc #t-avisos:not(.gx){display:inline-block!important}</style>');
 let derT=null,derCorriendo=false;
 function syncDerivados(ya){
   if(S.role!=="dir"||S.pv||!S.alOk||!window.__fb)return;
@@ -5700,7 +5700,7 @@ function onLink(){
   if(S.esDir)arrancarDireccion(db);else arrancarCuenta(db,user);
 })();
 </script>
-<script src="gestion.js?v=15dic-v287"></script>
+<script src="gestion.js?v=15dic-v288"></script>
 
 
 </body></html>

@@ -1040,7 +1040,7 @@ function vEfectivoSem(mes,E){E=E||semanasEfectivo(mes);
     ${E.sem.map(w=>`<tr><td style="white-space:nowrap">${fmtFecha(w.desde).slice(0,5)}${w.hasta!==w.desde?` – ${fmtFecha(w.hasta).slice(0,5)}`:""}</td><td style="text-align:right">${eur(w.cob)}</td><td style="text-align:right">${w.ing?eur(w.ing):"—"}${w.nIng>1?` <span class="note">(${w.nIng})</span>`:""}</td><td style="text-align:right;${Math.abs(w.acum)>0.5?"color:var(--warn);font-weight:600":""}">${eurS(w.acum)}</td></tr>`).join("")}
     <tr style="font-weight:700"><td>Total del mes</td><td style="text-align:right">${eur(E.cob)}</td><td style="text-align:right">${eur(E.ing)}</td><td style="text-align:right">${eurS(E.sinIng)}</td></tr></tbody></table>`}
 function vGastos(){
-  if(!gbVer())return `<div class="empty">Solo dirección.</div>`;gbEscuchar();nmEscuchar();cajaEscuchar();if(typeof preEscuchar==="function")try{preEscuchar()}catch(_){}if(NM.ok&&GB.ok&&!NM.enl){NM.enl=true;setTimeout(nmEnlazarPendientes,1500)}imEscuchar();if(IM.ok&&GB.ok)setTimeout(imEnlazar,2500);if(GB.inf)return vInforme();if(GB.rent)return vRentabilidad();if(GB.prev)return vPrevision();if(GB.res)return vResumen();
+  if(!gbVer())return `<div class="empty">Solo dirección.</div>`;gbEscuchar();nmEscuchar();cajaEscuchar();if(typeof preEscuchar==="function")try{preEscuchar()}catch(_){}if(NM.ok&&GB.ok&&!NM.enl){NM.enl=true;setTimeout(nmEnlazarPendientes,1500)}imEscuchar();if(IM.ok&&GB.ok)setTimeout(imEnlazar,2500);if(GB.inf)return vInforme();if(GB.rent)return vRentabilidad();if(GB.prev)return vPrevision();if(GB.res)return vResumen();if(GB.na)return vNoAct();
   const ms=mesesBanco();if(!GB.mes||!ms.includes(GB.mes)){const n=k=>Object.keys((GB.docs.find(d=>d.id===k)||{}).movs||{}).length;GB.mes=ms.find(k=>n(k)>=10)||ms[0]||""}const mes=GB.mes;
   const todos=movsTodos(),delMes=todos.filter(m=>m.mes===mes),cuentas=[...new Set(todos.map(m=>m.cuenta))].sort();
   const q=nzC(GB.q);
@@ -1058,7 +1058,7 @@ function vGastos(){
       <div class="row" style="gap:8px;margin-top:8px">${GB.imp.err||!GB.imp.res.some(x=>x.nuevos)?"":`<button class="btn small primary" data-gb="impok">Guardar ${GB.imp.res.reduce((s,x)=>s+x.nuevos,0)} movimientos nuevos</button>`}<button class="btn small" data-gb="impno">${GB.imp.err||!GB.imp.res.some(x=>x.nuevos)?"Cerrar":"Cancelar"}</button></div></div>`:"";
   return `<div class="bar"><h2>Gastos y banco</h2><span class="legend">Extractos del Banco Sabadell</span></div>
   ${GB.err?`<div class="aviso pend" style="display:block">${esc(GB.err)}</div>`:""}
-  <div class="bar" style="gap:8px;flex-wrap:wrap"><button class="btn" data-gb="prev" style="order:8">Previsión fin de mes</button><button class="btn primary" data-gb="res" style="order:7;margin-left:auto">Resumen por periodos</button><button class="btn" data-gb="rent" style="order:9">Rentabilidad</button><button class="btn" data-gb="inf" style="order:10">Informe del mes</button><label class="btn primary" style="cursor:pointer">Subir extractos del Sabadell (.xls)<input type="file" id="gb-file" accept=".xls,.xlsx" multiple hidden></label>
+  <div class="bar" style="gap:8px;flex-wrap:wrap"><button class="btn" data-gb="prev" style="order:8">Previsión fin de mes</button><button class="btn primary" data-gb="res" style="order:7;margin-left:auto">Resumen por periodos</button><button class="btn" data-gb="rent" style="order:9">Rentabilidad</button><button class="btn" data-gb="inf" style="order:10">Informe del mes</button><button class="btn" data-gb="na" style="order:11" title="Transferencias y pagos que no son de la academia: a dónde va el dinero">No es de la actividad</button><label class="btn primary" style="cursor:pointer">Subir extractos del Sabadell (.xls)<input type="file" id="gb-file" accept=".xls,.xlsx" multiple hidden></label>
     <label class="btn" style="cursor:pointer" title="Desde Argos: el PDF con todas las facturas del mes y el listado de facturas. Se pueden subir los dos a la vez.">Subir facturas de venta de Argos (PDF)<input type="file" id="gb-ventas" accept=".pdf,application/pdf" multiple hidden></label>
     <label class="btn" style="cursor:pointer" title="Argos → Caja → exportar a Excel (un día o varios). Sirve para cuadrar lo cobrado con tarjeta con las liquidaciones del TPV.">Subir caja de Argos (.xls y PDF)<input type="file" id="gb-acaja" accept=".xls,.xlsx,.pdf,application/pdf" multiple hidden></label>
     <label class="btn" style="cursor:pointer" title="Justificantes del banco, facturas de proveedores, nóminas, listado de costes (PDF o Excel) y TC1 de A3: todos juntos. Cada uno va a su movimiento.">Subir documentos (PDF)<input type="file" id="gb-justf" accept=".pdf,application/pdf,.xls,.xlsx" multiple hidden></label>
@@ -2167,6 +2167,11 @@ document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.c
   if(act==="resmodo"){e.preventDefault();RS.modo=t.dataset.k;render();return}
   if(act==="prev"){e.preventDefault();GB.prev=true;GB.rent=false;GB.inf=false;render();scrollTo(0,0);return}
   if(act==="prevno"){e.preventDefault();GB.prev=false;render();return}
+  if(act==="na"){e.preventDefault();GB.na=true;GB.res=false;GB.rent=false;GB.inf=false;GB.prev=false;render();scrollTo(0,0);return}
+  if(act==="nano"){e.preventDefault();GB.na=false;render();return}
+  if(act==="naper"){e.preventDefault();NA.per=t.dataset.k;render();return}
+  if(act==="naver"){e.preventDefault();NA.abierto=NA.abierto===t.dataset.k?"":t.dataset.k;render();return}
+  if(act==="nagrupo"){e.preventDefault();NA.grupo=NA.grupo===t.dataset.k?"":t.dataset.k;NA.abierto="";render();return}
   if(act==="rentno"){e.preventDefault();GB.rent=false;render();return}
   if(act==="inf"){e.preventDefault();GB.inf=true;GB.verAse="";render();scrollTo(0,0)}else if(act==="infno"){e.preventDefault();GB.inf=false;render()}
   else if(act==="infprint"){e.preventDefault();document.body.classList.add("printinf");const fin=()=>{document.body.classList.remove("printinf");removeEventListener("afterprint",fin)};addEventListener("afterprint",fin);setTimeout(()=>window.print(),50)}
@@ -4681,6 +4686,77 @@ function vizTipInit(){if(window.__vizTip)return;window.__vizTip=1;const tip=docu
   document.addEventListener("mousemove",e=>{const g=e.target.closest&&e.target.closest(".viz [data-tip]");if(!g){tip.style.display="none";return}
     const p=g.dataset.tip.split("|");tip.innerHTML=`<b>${esc(p[0])}</b>${p.slice(1).map(x=>`<br>${esc(x)}`).join("")}`;tip.style.display="block";
     const r=tip.getBoundingClientRect();tip.style.left=Math.min(innerWidth-r.width-8,e.clientX+14)+"px";tip.style.top=Math.max(8,e.clientY-r.height-10)+"px"})}
+/* ============================================================================================
+   16/12/2026 (titular): «No es de la actividad». Transferencias a otras cuentas para pagar gastos de casa, cuotas, etc.
+   Se ve a dónde va el dinero: por mes y por destino. El destino sale del concepto del banco y se puede cambiar
+   («Casa · Luz», «Casa · Hipoteca», «Coche»…): lo que va antes de « · » es el grupo de la gráfica.
+   Datos: config/noact = {reglas:{<clave del concepto>: destino}, movs:{"<mes>|<id>": destino}} (solo dirección).
+   ============================================================================================ */
+const NA={per:"12",abierto:"",grupo:"",cfg:null,sub:null};
+function naEscuchar(){if(NA.sub||!S.db)return;try{NA.sub=S.db.doc("config/noact").onSnapshot(d=>{NA.cfg=d.exists?d.data():{};if(S.view==="gastos"&&GB.na)render()},()=>{NA.cfg={}})}catch(_){NA.cfg={}}}
+function naDestAuto(m){let C=String(m.concepto||"").toUpperCase().replace(/\s+/g," ").trim();
+  if(esCaja(m))return "Retirada de efectivo de la caja";
+  const pats=[/^TRANSFERENCIA (?:INMEDIATA |PERIODICA |PERIÓDICA )?(?:A FAVOR DE |A )(.+)/,/^TRANSF\.? (?:INMEDIATA )?(?:A FAVOR DE |A )?(.+)/,/^BIZUM (?:ENVIADO )?A (.+)/,/^ENVIO BIZUM A (.+)/,/^ADEUDO (?:RECIBO |DOMICILIADO )?(.+)/,/^RECIBO (.+)/,/^PAGO (?:CON )?TARJETA (?:EN )?(.+)/,/^COMPRA (?:TARJ(?:ETA)?\.? )?(?:EN )?(.+)/];
+  for(const p of pats){const x=C.match(p);if(x){C=x[1];break}}
+  if(/^(REINTEGRO|DISPOSICION|DISPOSICIÓN).*(CAJERO|EFECTIVO)/.test(String(m.concepto||"").toUpperCase()))return "Efectivo del cajero";
+  C=C.replace(/\b(REF|CONCEPTO|N[º°O]|NUM)\b.*$/,"").replace(/[\d\/\-\.:,]{3,}/g," ").replace(/\s+/g," ").trim();
+  return titulo(C.split(" ").slice(0,5).join(" ").toLowerCase()).slice(0,40)||"Sin concepto"}
+function naDest(m){const c=NA.cfg||{};return (c.movs&&c.movs[m.mes+"|"+m.id])||(c.reglas&&c.reglas[claveMov(m.concepto)])||naDestAuto(m)}
+const naGrupo=d=>String(d).split(" · ")[0].trim()||d;
+function naPeriodos(){const ms=mesesBanco(),anos=[...new Set(ms.map(m=>m.slice(0,4)))].sort().reverse();return [["12","Últimos 12 meses"],...anos.map(a=>[a,"Año "+a])]}
+function naMeses(per){const hoy=todayISO().slice(0,7);if(/^\d{4}$/.test(per)){const l=[];for(let i=1;i<=12;i++){const m=per+"-"+String(i).padStart(2,"0");if(m<=hoy)l.push(m)}return l}
+  const l=[];let [y,mm]=hoy.split("-").map(Number);for(let i=0;i<12;i++){l.unshift(y+"-"+String(mm).padStart(2,"0"));mm--;if(!mm){mm=12;y--}}return l}
+function vizBarras1(F,color,lbl){const W=1000,H=230,L=58,R=10,T=12,B=28,iw=W-L-R,ih=H-T-B;
+  const E=vizEje(0,Math.max(1,...F.map(f=>f.v))),y=v=>T+ih-(v-E.a)/(E.b-E.a)*ih,bw=Math.min(34,iw/F.length-14);
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="100%" style="min-width:600px" role="img" aria-label="${esc(lbl)}">`;
+  for(const v of E.t)s+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end">${vizEur(v).replace(" €","")}</text>`;
+  F.forEach((f,i)=>{const cx=L+iw*(i+.5)/F.length;s+=`<text x="${cx}" y="${H-8}" text-anchor="middle">${perMesTxt(f.mes)}</text>`;
+    if(f.sin){s+=`<text x="${cx}" y="${T+ih-6}" text-anchor="middle" style="font-size:10.5px">sin extracto</text>`;return}
+    const h=Math.max(0,y(E.a)-y(f.v)),r=Math.min(4,h),x=cx-bw/2;
+    s+=`<g data-tip="${esc(perMesTxt(f.mes)+"|"+lbl+": "+eur(f.v)+(f.top?"|Lo que más: "+f.top:""))}"><rect x="${cx-bw/2-8}" y="${T}" width="${bw+16}" height="${ih}" fill="transparent"/>${f.v>0?`<path class="mk" d="M${x},${y(E.a)} v${-(h-r)} q0,${-r} ${r},${-r} h${bw-2*r} q${r},0 ${r},${r} v${h-r} z" fill="${color}"/>`:""}</g>`});
+  return s+`<line x1="${L}" x2="${W-R}" y1="${y(0)}" y2="${y(0)}" stroke="var(--ink2)" stroke-opacity=".5"/></svg>`}
+function vNoAct(){vizTipInit();naEscuchar();
+  const pers=naPeriodos();if(!pers.some(p=>p[0]===NA.per))NA.per="12";const meses=naMeses(NA.per),conDatos=new Set(mesesBanco()),hoyM=todayISO().slice(0,7);
+  const todos=movsTodos().filter(m=>m.cat==="noact"&&meses.includes(m.mes)).map(m=>({...m,dest:naDest(m)}));
+  const sal=todos.filter(m=>m.importe<0),ent=todos.filter(m=>m.importe>0);
+  const selG=NA.grupo,salV=selG?sal.filter(m=>naGrupo(m.dest)===selG):sal;
+  const tot=r2(-salV.reduce((s,m)=>s+m.importe,0)),aport=r2(ent.reduce((s,m)=>s+m.importe,0));
+  const F=meses.map(mes=>{const l=salV.filter(m=>m.mes===mes),v=r2(-l.reduce((s,m)=>s+m.importe,0));const by={};for(const m of l)by[m.dest]=(by[m.dest]||0)-m.importe;
+    const t=Object.entries(by).sort((a,b)=>b[1]-a[1])[0];return {mes,v,sin:!conDatos.has(mes)&&!l.length,top:t?`${t[0]} (${eur(r2(t[1]))})`:""}});
+  const conMes=F.filter(f=>!f.sin&&f.mes<hoyM),media=conMes.length?r2(conMes.reduce((s,f)=>s+f.v,0)/conMes.length):0,esteMes=(F.find(f=>f.mes===hoyM)||{v:0}).v;
+  /* por grupo (gráfica): los 8 mayores y el resto en «Otros» */
+  const gr={};for(const m of sal)gr[naGrupo(m.dest)]=r2((gr[naGrupo(m.dest)]||0)-m.importe);
+  let gl=Object.entries(gr).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);if(gl.length>9){const o=r2(gl.slice(8).reduce((s,x)=>s+x[1],0));gl=[...gl.slice(0,8),["Otros",o]]}
+  const totG=r2(gl.reduce((s,x)=>s+x[1],0));
+  /* por destino (tabla) */
+  const ds={};for(const m of salV){const d=ds[m.dest]||(ds[m.dest]={d:m.dest,n:0,v:0,u:"",l:[]});d.n++;d.v=r2(d.v-m.importe);if(String(m.fv)>d.u)d.u=String(m.fv);d.l.push(m)}
+  const dl=Object.values(ds).sort((a,b)=>b.v-a.v),nombres=[...new Set([...Object.values((NA.cfg&&NA.cfg.reglas)||{}),...Object.values((NA.cfg&&NA.cfg.movs)||{}),...todos.map(m=>m.dest)])].sort((a,b)=>a.localeCompare(b,"es"));
+  const tile=(v,t,x)=>`<div class="tile"><b>${v}</b><span>${t}</span>${x?`<br><span>${x}</span>`:""}</div>`;
+  const filaMov=m=>`<tr><td style="white-space:nowrap">${fmtFecha(String(m.fv||m.fo||""))}</td><td>${esc(m.concepto||"")}${m.nota?`<br><span class="note">${esc(m.nota)}</span>`:""}</td><td class="note">${esc(ctaTxt(m.cuenta))}</td><td style="text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap">${eur(Math.abs(m.importe))}</td>
+    <td><input list="na-dests" data-nadest="${esc(m.mes)}|${esc(m.id)}" data-naclave="${esc(claveMov(m.concepto))}" value="${esc(m.dest)}" style="min-width:170px;font-size:13px" aria-label="Destino"></td></tr>`;
+  const tabla=dl.map(d=>`<tr data-gb="naver" data-k="${esc(d.d)}" style="cursor:pointer"><td><b>${esc(d.d)}</b>${d.d.includes(" · ")?"":`<br><span class="note">sin grupo</span>`}</td><td style="text-align:right">${d.n}</td><td style="text-align:right;font-variant-numeric:tabular-nums"><b>${eur(d.v)}</b></td><td style="text-align:right">${tot?Math.round(d.v/tot*100)+" %":""}</td><td class="note" style="white-space:nowrap">${fmtFecha(d.u)}</td><td class="note">${NA.abierto===d.d?"▲":"▼"}</td></tr>
+    ${NA.abierto===d.d?`<tr><td colspan="6" style="background:var(--sunk,#f6f4f4);padding:6px 8px"><div class="tbl"><table class="ft" style="min-width:640px"><thead><tr><th>Fecha</th><th>Concepto del banco</th><th>Cuenta</th><th style="text-align:right">Importe</th><th>Destino</th></tr></thead><tbody>${d.l.sort((a,b)=>String(b.fv).localeCompare(String(a.fv))).map(filaMov).join("")}</tbody></table></div></td></tr>`:""}`).join("");
+  return vizCss()+`<div class="viz"><div class="bar"><h2>No es de la actividad</h2><span class="legend"><button class="btn small" data-gb="nano">← Volver a Gastos</button></span></div>
+    <p class="note">Movimientos del banco (y retiradas de la caja) clasificados como <b>«No es de la actividad»</b>: transferencias a otras cuentas para gastos de casa, cuotas, etc. No cuentan como gasto de la academia ni los ve la asesoría. Aquí se ve <b>a dónde va el dinero</b>.</p>
+    <div class="petbtns" style="margin:0 0 10px">${pers.map(([k,t])=>`<button class="btn small${k===NA.per?" primary":""}" data-gb="naper" data-k="${k}">${t}</button>`).join("")}</div>
+    ${!sal.length&&!ent.length?`<div class="panel"><div class="empty">${GB.ok?"No hay movimientos «No es de la actividad» en este periodo. En Gastos, pon esa categoría a las transferencias que no son de la academia.":"Cargando…"}</div></div>`:`
+    <div class="tiles">${tile(vizEur(tot),selG?`Salido a «${esc(selG)}»`:"Salido en el periodo",`${salV.length} movimiento${salV.length===1?"":"s"}`)}${tile(vizEur(media),"Media al mes","meses completos")}${tile(vizEur(esteMes),"Este mes",perMesTxt(hoyM))}${aport?tile(vizEur(aport),"Entrado a la academia","dinero puesto desde fuera"):""}</div>
+    <div class="card"><p class="ttl">Salidas por mes${selG?` · ${esc(selG)}`:""}</p><p class="sub">Pasa el ratón por una barra para ver el total y lo que más pesó ese mes.</p>${vizBarras1(F,"var(--s2)","Salido")}</div>
+    <div class="card"><p class="ttl">A dónde va</p><p class="sub">Por grupo (lo que va antes de « · » en el destino). Pulsa un grupo para ver solo ese.</p>
+      ${gl.length?`<div class="petbtns" style="margin:0 0 8px">${gl.filter(x=>x[0]!=="Otros").map(([g])=>`<button class="btn small${g===selG?" primary":""}" data-gb="nagrupo" data-k="${esc(g)}">${esc(g)}</button>`).join("")}${selG?`<button class="btn small" data-gb="nagrupo" data-k="${esc(selG)}">Ver todos</button>`:""}</div>`:""}
+      ${vizBarrasH(gl,"var(--s2)",totG)}</div>
+    <div class="card"><p class="ttl">Por destino${selG?` · ${esc(selG)}`:""}</p><p class="sub">Pulsa una fila para ver sus movimientos. Cambia el <b>destino</b> para ordenarlos: escribe por ejemplo <b>Casa · Luz</b>, <b>Casa · Hipoteca</b>, <b>Coche · Seguro</b> o <b>Cuotas · Gimnasio</b>. Lo de antes del « · » es el grupo de la gráfica.</p>
+      <div class="tbl"><table class="ft" style="min-width:560px"><thead><tr><th>Destino</th><th style="text-align:right">Nº</th><th style="text-align:right">Total</th><th style="text-align:right">%</th><th>Último</th><th></th></tr></thead><tbody>${tabla||`<tr><td colspan="6" class="note">Nada en este grupo.</td></tr>`}</tbody></table></div>
+      <datalist id="na-dests">${nombres.map(n=>`<option value="${esc(n)}">`).join("")}</datalist></div>
+    ${ent.length?`<details class="card"><summary><b>Dinero que ha entrado</b> (${ent.length} · ${eur(aport)})</summary><div class="tbl" style="margin-top:8px"><table class="ft" style="min-width:560px"><thead><tr><th>Fecha</th><th>Concepto</th><th>Cuenta</th><th style="text-align:right">Importe</th><th>Destino</th></tr></thead><tbody>${ent.sort((a,b)=>String(b.fv).localeCompare(String(a.fv))).map(filaMov).join("")}</tbody></table></div></details>`:""}`}</div>`}
+/* cambiar el destino de un movimiento (y, si se quiere, de todos los del mismo concepto) */
+document.addEventListener("change",async e=>{const t=e.target;if(!t.dataset||!t.dataset.nadest||!gbVer()||esMos())return;
+  const k=t.dataset.nadest,cl=t.dataset.naclave,v=String(t.value||"").replace(/\s*·\s*/g," · ").replace(/\s+/g," ").trim().slice(0,60);if(!v)return;
+  const cfg={reglas:{...((NA.cfg&&NA.cfg.reglas)||{})},movs:{...((NA.cfg&&NA.cfg.movs)||{})}};
+  const iguales=cl?movsTodos().filter(m=>m.cat==="noact"&&claveMov(m.concepto)===cl).length:0;
+  if(cl&&iguales>1&&confirm(`¿Poner «${v}» también a los otros ${iguales-1} movimientos con el mismo concepto y a los que lleguen en próximos extractos?\n\nAceptar = a todos · Cancelar = solo a este`)){cfg.reglas[cl]=v;for(const x of Object.keys(cfg.movs))if(movsTodos().some(m=>m.mes+"|"+m.id===x&&claveMov(m.concepto)===cl))delete cfg.movs[x]}
+  else cfg.movs[k]=v;
+  try{await S.db.doc("config/noact").set(cfg);NA.cfg=cfg;render();toast("Destino guardado")}catch(_){toast("No se ha podido guardar")}});
 function vResumen(){vizTipInit();
   const desde=String(docDesde()||"2026-10-01").slice(0,7),hoy=todayISO().slice(0,7);
   const ks=[...new Set([...mesesBanco().filter(m=>m>=desde&&m<=hoy).map(m=>perDe(m).k),perDe(hoy).k])].sort().reverse();

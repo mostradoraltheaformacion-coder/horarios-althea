@@ -4225,6 +4225,11 @@ function pdTarjetas(){gbEscuchar();const hoy=todayISO(),hoyM=hoy.slice(0,7),L=[]
     if(s.size)add("rec",`${s.size} alumno${s.size===1?"":"s"} con recibos atrasados`,"Recibos de meses anteriores sin pagar. Desde la lista puedes avisarles por WhatsApp.",{v:"atrasados"})});
   pdTry(()=>{const n=typeof bajaArgosLista==="function"?bajaArgosLista().length:0;if(n)add("rec",`${n} alumno${n===1?"":"s"} de baja en Argos ${n===1?"sigue":"siguen"} de alta en la app`,"Sin clases en la app ni curso en Argos. Si ya no vienen, dales de baja en Cobros → Cuadre Argos.",{v:"argos"})});
   pdTry(()=>{const n=misConflictos().length;if(n)add("rec",`${n} conflicto${n===1?"":"s"} de horario`,"Clases que se pisan o profesoras con dos cosas a la vez.",{v:"conflictos"})});
+  /* 16/12/2026: clases excepcionales fuera del horario de la profesora marcadas como HORA EXTRA (para la nómina). Últimos 35 días y próximas. */
+  pdTry(()=>{const lim=sumaDias(hoy,-35),vis=new Set(),q=[];
+    for(const r of todasRes()){if(!r||r.estado!=="aceptada"||!r.a||r.a.fuera!=="extra"||String(r.a.fecha||"")<lim)continue;const k=r.rid||JSON.stringify(r.a);if(vis.has(k))continue;vis.add(k);
+      q.push(`${r.a.profe} · ${fmtFecha(r.a.fecha)} ${r.a.ini||String(HLABEL[r.a.hora]||"").split("–")[0]}${r.nombre?" ("+titulo(r.nombre)+")":""}`)}
+    if(q.length)add0("rec",`${q.length} hora${q.length===1?"":"s"} extra fuera de horario`,`${q.join("; ")}. Clases recuperadas fuera del horario de la profesora que paga la academia: tenlas en cuenta en la nómina.`,{v:"asistencia"})});
   /* 30/11/2026: vales regalo rellenados por contactar */
   pdTry(()=>{vlEscuchar();const nv=VL.docs.filter(v=>v.estado==="canjeado").length;if(nv)add0("vales",`${nv} vale${nv===1?"":"s"} regalo por contactar`,"Personas que han rellenado el vale del evento solidario: llámalas o escríbeles por WhatsApp.",{v:"vales"})},null);
   return L}

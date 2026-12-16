@@ -695,16 +695,33 @@ async function waApiEnviar(c,tel,blobP){
     ov.remove();return {ok:false,err:(j&&(j.detalle||j.error))||("HTTP "+r.status),code:j&&j.code}}
   catch(e){ov.remove();return {ok:false,err:e&&e.name==="AbortError"?"tiempo agotado":String(e&&e.message||e)}}}
 /* 14/12/2026: preinscripción enviada directamente desde el 956 40 56 98 (plantilla «preinscripcion», con botón al enlace) */
-async function preWaApi(p){const tel=digitos(p.tel).slice(-9);if(tel.length!==9)return {ok:false,err:"teléfono"};
+/* 16/12/2026: estado de entrega del WhatsApp de la preinscripción (Meta avisa: enviado, entregado, leído o no entregado). Solo dirección lee waEnvios. */
+const PWE={m:{},sub:null};
+function preWaEscuchar(){if(PWE.sub||!S.db||S.role!=="dir"||(typeof esMos==="function"&&esMos()))return;
+  try{PWE.sub=S.db.collection("waEnvios").where("plantilla","==","preinscripcion").onSnapshot(s=>{const m={};
+    for(const d of s.docs){const x=d.data(),k=x.ref&&x.ref.rid;if(!k)continue;const t=(x.t&&x.t.toMillis&&x.t.toMillis())||0;if(!m[k]||t>m[k].t)m[k]={...x,t}}
+    PWE.m=m;if(S.view==="alumnos"||S.view==="pendientes")render()},()=>{})}catch(_){}}
+const fhLocal=iso=>{const d=new Date(iso);if(isNaN(d))return "";return fmtFecha(isoDe(d))+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")};
+function preWaEstadoTxt(p){preWaEscuchar();const x=PWE.m[p.id],cuando=fhLocal(p.waEnv);
+  const hm2=ts=>{const d=ts&&ts.toDate?ts.toDate():null;return d?String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"):""};
+  if(x&&x.ok===false)return `<span style="color:var(--bad)">⚠ WhatsApp no enviado</span>`;
+  if(x&&x.estado==="failed")return `<span style="color:var(--bad)" title="${esc(x.errorEntrega||"")}">⚠ WhatsApp no entregado${x.errorEntrega?" ("+esc(String(x.errorEntrega).slice(0,60))+")":""}</span>`;
+  if(x&&x.estado==="read")return `<span style="color:var(--ok,#1a7f37)">✓✓ WhatsApp <b>leído</b>${hm2(x.estadoT)?" "+hm2(x.estadoT):""} · enviado ${esc(cuando)}</span>`;
+  if(x&&x.estado==="delivered")return `<span style="color:var(--ok,#1a7f37)">✓✓ WhatsApp entregado · enviado ${esc(cuando)}</span>`;
+  return `<span style="color:var(--ok,#1a7f37)">✓ WhatsApp enviado ${esc(cuando)}</span>`}
+/* la plaza caduca en menos de 24 h y no se le ha mandado recordatorio */
+const preUrgente=p=>p&&p.estado==="enviada"&&!!p.waEnv&&!p.recEnv&&+p.caducaMs>Date.now()&&+p.caducaMs-Date.now()<24*3600e3;
+async function preWaApi(p,rec){const tel=digitos(p.tel).slice(-9);if(tel.length!==9)return {ok:false,err:"teléfono"};
   const ov=document.createElement("div");ov.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:9999;display:flex;align-items:center;justify-content:center";
   ov.innerHTML=`<div style="background:var(--surface,#fff);color:var(--ink,#222);border-radius:14px;padding:18px 22px;font-size:16px">Enviando la preinscripción a ${esc(tel.replace(/(\d{3})(\d{3})(\d{3})/,"$1 $2 $3"))}…</div>`;document.body.appendChild(ov);
   try{const tok=await waToken();if(!tok)throw new Error("sesion");const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),30000);
     const r=await fetch(WA_API,{method:"POST",signal:ctl.signal,headers:{"Content-Type":"application/json",Authorization:"Bearer "+tok},
-      body:JSON.stringify({tipo:"preinscripcion",tel:"34"+tel,p1:titulo(p.nombre||""),p2:preHasta(p.caducaMs),tok:p.tok||p.id,ref:{aid:p.id,rid:p.id,tipo:"preins"}})});
+      body:JSON.stringify({tipo:"preinscripcion",rec:!!rec,tel:"34"+tel,p1:titulo(p.nombre||""),p2:preHasta(p.caducaMs),tok:p.tok||p.id,ref:{aid:p.id,rid:p.id,tipo:"preins"}})});
     clearTimeout(tm);let j=null;try{j=await r.json()}catch(_){}ov.remove();
     if(!(r.ok&&j&&j.ok))return {ok:false,err:(j&&(j.detalle||j.error))||("HTTP "+r.status)};
-    const w=nowISO();p.waEnv=w;try{await S.db.doc("preins/"+p.id).update({waEnv:w,waPor:quienSoy()})}catch(_){}
-    PR.ver++;render();waOkAviso(tel,"La preinscripción");return {ok:true}}
+    const w=nowISO();if(rec){p.recEnv=w;try{await S.db.doc("preins/"+p.id).update({recEnv:w,recPor:quienSoy()})}catch(_){}}
+    else{p.waEnv=w;try{await S.db.doc("preins/"+p.id).update({waEnv:w,waPor:quienSoy()})}catch(_){}}
+    PR.ver++;render();waOkAviso(tel,rec?"El recordatorio":"La preinscripción");return {ok:true}}
   catch(e){ov.remove();return {ok:false,err:e&&e.name==="AbortError"?"tiempo agotado":String(e&&e.message||e)}}}
 function waOkAviso(tel,que){const t=tel.replace(/(\d{3})(\d{3})(\d{3})/,"$1 $2 $3");const ov=document.createElement("div");
   ov.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px";
@@ -4243,6 +4260,8 @@ function pdTarjetas(){gbEscuchar();const hoy=todayISO(),hoyM=hoy.slice(0,7),L=[]
     if(s.size)add("rec",`${s.size} alumno${s.size===1?"":"s"} con recibos atrasados`,"Recibos de meses anteriores sin pagar. Desde la lista puedes avisarles por WhatsApp.",{v:"atrasados"})});
   pdTry(()=>{const n=typeof bajaArgosLista==="function"?bajaArgosLista().length:0;if(n)add("rec",`${n} alumno${n===1?"":"s"} de baja en Argos ${n===1?"sigue":"siguen"} de alta en la app`,"Sin clases en la app ni curso en Argos. Si ya no vienen, dales de baja en Cobros → Cuadre Argos.",{v:"argos"})});
   pdTry(()=>{const n=misConflictos().length;if(n)add("rec",`${n} conflicto${n===1?"":"s"} de horario`,"Clases que se pisan o profesoras con dos cosas a la vez.",{v:"conflictos"})});
+  /* 16/12/2026: preinscripciones enviadas que la familia no ha completado y caducan en menos de 24 h */
+  pdTry(()=>{const l=(PR.docs||[]).filter(preUrgente);if(l.length)add0("rec",`${l.length} preinscripci${l.length===1?"ón":"ones"} sin confirmar que caduca${l.length===1?"":"n"} pronto`,`${l.map(p=>titulo(p.nombre||"")).join(", ")}. La familia aún no ha abierto el enlace ni firmado: mándales un recordatorio (Alumnos → Preinscripciones → «Recordatorio»).`,{v:"alumnos"})});
   /* 16/12/2026: clases excepcionales fuera del horario de la profesora marcadas como HORA EXTRA (para la nómina). Últimos 35 días y próximas. */
   pdTry(()=>{const lim=sumaDias(hoy,-35),vis=new Set(),q=[];
     for(const r of todasRes()){if(!r||r.estado!=="aceptada"||!r.a||r.a.fuera!=="extra"||String(r.a.fecha||"")<lim)continue;const k=r.rid||JSON.stringify(r.a);if(vis.has(k))continue;vis.add(k);
@@ -4284,6 +4303,7 @@ document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.c
 function pdEncItems(){const L=[];try{gbEscuchar();cajaEscuchar()}catch(_){}try{if(typeof avEscuchar==="function")avEscuchar()}catch(_){}
   const nd=pdTry(()=>descPend(),0);if(nd)L.push([`${nd} descuadre${nd===1?"":"s"} por revisar`,"Diferencias de caja, tarjeta o cobros sin explicar.","descuadres"]);
   const na=pdTry(()=>avAbiertos().length,0);if(na)L.push([`${na} aviso${na===1?"":"s"} de las profesoras`,"Reducciones, bajas o cambios que avisan las profesoras: compruébalos y ciérralos.","avisos"]);
+  const pu=pdTry(()=>PR.docs.filter(preUrgente).length,0);if(pu)L.push([`${pu} preinscripci${pu===1?"ón":"ones"} sin confirmar que caduca${pu===1?"":"n"} pronto`,"La familia aún no ha completado ni firmado: mándales un «Recordatorio» desde Alumnos → Preinscripciones.","alumnos"]);
   const pr=pdTry(()=>PR.docs.filter(p=>p.estado==="enviada"&&preCaducada(p)).length,0);if(pr)L.push([`${pr} preinscripci${pr===1?"ón caducada":"ones caducadas"}`,"La familia no la completó en 48 h: vuelve a reservarla o anúlala.","alumnos"]);
   return L}
 function pdContarEnc(){waEntEscuchar();return pdEncItems().length+(typeof WE!=="undefined"?WE.docs.length:0)}

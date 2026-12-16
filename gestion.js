@@ -1506,8 +1506,21 @@ function enlaceCobroBase(m){
         if(Math.abs(lista.reduce((x,y)=>x+(+y.r.importe||0),0)-m.importe)<0.005&&new Set(lista.map(y=>y.id)).size>1){const ids=[...new Set(lista.map(y=>y.id))];
           res.push({id:ids[0],a:S.alumnos.get(ids[0]),pt:6,rec:lista.map(y=>y.r),pagado,fam:ids.slice(1).map(i=>({id:i,a:S.alumnos.get(i)}))});break}}
       if(res.length)break}}
-  res.sort((x,y)=>y.pt-x.pt);return res.length>1&&res[0].pt===res[1].pt?res.filter(r=>r.pt===res[0].pt).slice(0,4):res.slice(0,1);
+  res.sort((x,y)=>y.pt-x.pt);
+  /* 16/12/2026 (titular): «Clase Ainara y Ana» (85 €): salen las dos hermanas como «puede ser». Si los recibos de las candidatas
+     JUNTOS dan el importe (pagados con esa forma cerca de la fecha o, si no, pendientes), es un pago de los hermanos. */
+  if(res.length>1&&!res[0].pagado){const top=res.filter(r=>r.pt>=4).slice(0,4);
+    const pag=top.flatMap(({id,a})=>(a.recibos||[]).filter(r=>r&&r.importe!=null&&r.estado==="pagado"&&r.pagado&&forma.test(r.forma||"")&&(difDias(r.pagado,m.fv)<=3||difDias(r.pagado,m.fo)<=3)).map(r=>({id,a,r})));
+    const pen=top.flatMap(({id,a})=>(a.recibos||[]).filter(r=>r&&r.importe!=null&&r.estado==="pendiente"&&String(r.emitido||"")<=m.fv&&String(r.emitido||"")>=sumaDias(m.fv,-95)).map(r=>({id,a,r})));
+    for(const [lista,pagado] of [[pag,true],[pen,false]]){const sub=sumaExacta(lista,m.importe);
+      if(sub&&new Set(sub.map(y=>y.id)).size>1){const ids=[...new Set(sub.map(y=>y.id))];return [{id:ids[0],a:S.alumnos.get(ids[0]),pt:7,rec:sub.map(y=>y.r),pagado,fam:ids.slice(1).map(i=>({id:i,a:S.alumnos.get(i)}))}]}}}
+  return res.length>1&&res[0].pt===res[1].pt?res.filter(r=>r.pt===res[0].pt).slice(0,4):res.slice(0,1);
 }
+/* el subconjunto (de hasta 10 recibos) que suma exactamente el importe; el de menos recibos y más recientes */
+function sumaExacta(lista,imp){const L=lista.slice(0,10),n=L.length;let mejor=null;
+  for(let k=1;k<(1<<n);k++){let t=0,c=0;for(let i=0;i<n;i++)if(k&(1<<i)){t+=+L[i].r.importe||0;c++}
+    if(Math.abs(t-imp)<0.005&&(!mejor||c<mejor.c))mejor={k,c}}
+  return mejor?L.filter((_,i)=>mejor.k&(1<<i)):null}
 function vEnlaceCobro(m){if(!["bizum","transf"].includes(m.cat)||m.importe<=0)return "";const e=enlaceCobro(m);
   const k=`${esc(m.mes)}|${esc(m.id)}`,abierto=GB.enl===m.mes+"|"+m.id;
   const elegir=abierto?vElegirRecibo(m):` <button class="btn small" data-gb="enl" data-k="${k}" title="Elige el alumno y el recibo que paga este ${m.cat==="bizum"?"Bizum":"ingreso"} (por ejemplo, si viene a nombre del padre o la madre)">${e.length&&e[0].man?"Cambiar":"Elegir recibo"}</button>`;
@@ -4692,7 +4705,9 @@ function vizTipInit(){if(window.__vizTip)return;window.__vizTip=1;const tip=docu
    («Casa · Luz», «Casa · Hipoteca», «Coche»…): lo que va antes de « · » es el grupo de la gráfica.
    Datos: config/noact = {reglas:{<clave del concepto>: destino}, movs:{"<mes>|<id>": destino}} (solo dirección).
    ============================================================================================ */
-const NA={per:"12",abierto:"",grupo:"",cfg:null,sub:null};
+/* 16/12/2026 (titular): se cuenta desde el 4.º trimestre de 2026; lo anterior no sale */
+const NA_INI="2026-10";
+const NA={per:"todo",abierto:"",grupo:"",cfg:null,sub:null};
 function naEscuchar(){if(NA.sub||!S.db)return;try{NA.sub=S.db.doc("config/noact").onSnapshot(d=>{NA.cfg=d.exists?d.data():{};if(S.view==="gastos"&&GB.na)render()},()=>{NA.cfg={}})}catch(_){NA.cfg={}}}
 function naDestAuto(m){let C=String(m.concepto||"").toUpperCase().replace(/\s+/g," ").trim();
   if(esCaja(m))return "Retirada de efectivo de la caja";
@@ -4703,8 +4718,11 @@ function naDestAuto(m){let C=String(m.concepto||"").toUpperCase().replace(/\s+/g
   return titulo(C.split(" ").slice(0,5).join(" ").toLowerCase()).slice(0,40)||"Sin concepto"}
 function naDest(m){const c=NA.cfg||{};return (c.movs&&c.movs[m.mes+"|"+m.id])||(c.reglas&&c.reglas[claveMov(m.concepto)])||naDestAuto(m)}
 const naGrupo=d=>String(d).split(" · ")[0].trim()||d;
-function naPeriodos(){const ms=mesesBanco(),anos=[...new Set(ms.map(m=>m.slice(0,4)))].sort().reverse();return [["12","Últimos 12 meses"],...anos.map(a=>[a,"Año "+a])]}
-function naMeses(per){const hoy=todayISO().slice(0,7);if(/^\d{4}$/.test(per)){const l=[];for(let i=1;i<=12;i++){const m=per+"-"+String(i).padStart(2,"0");if(m<=hoy)l.push(m)}return l}
+function naPeriodos(){const ms=mesesBanco().filter(m=>m>=NA_INI),hoy=todayISO().slice(0,7),anos=[...new Set(ms.map(m=>m.slice(0,4)))].filter(a=>a>NA_INI.slice(0,4)).sort().reverse();
+  return [["todo","Desde octubre 2026"],...(hoy>="2027-10"?[["12","Últimos 12 meses"]]:[]),...anos.map(a=>[a,"Año "+a])]}
+function naMeses(per){return naMeses0(per).filter(m=>m>=NA_INI)}
+function naMeses0(per){const hoy=todayISO().slice(0,7);if(per==="todo"){const l=[];let [y,mm]=NA_INI.split("-").map(Number);while(true){const m=y+"-"+String(mm).padStart(2,"0");if(m>hoy)break;l.push(m);mm++;if(mm>12){mm=1;y++}}return l}
+  if(/^\d{4}$/.test(per)){const l=[];for(let i=1;i<=12;i++){const m=per+"-"+String(i).padStart(2,"0");if(m<=hoy)l.push(m)}return l}
   const l=[];let [y,mm]=hoy.split("-").map(Number);for(let i=0;i<12;i++){l.unshift(y+"-"+String(mm).padStart(2,"0"));mm--;if(!mm){mm=12;y--}}return l}
 function vizBarras1(F,color,lbl){const W=1000,H=230,L=58,R=10,T=12,B=28,iw=W-L-R,ih=H-T-B;
   const E=vizEje(0,Math.max(1,...F.map(f=>f.v))),y=v=>T+ih-(v-E.a)/(E.b-E.a)*ih,bw=Math.min(34,iw/F.length-14);
@@ -4716,7 +4734,7 @@ function vizBarras1(F,color,lbl){const W=1000,H=230,L=58,R=10,T=12,B=28,iw=W-L-R
     s+=`<g data-tip="${esc(perMesTxt(f.mes)+"|"+lbl+": "+eur(f.v)+(f.top?"|Lo que más: "+f.top:""))}"><rect x="${cx-bw/2-8}" y="${T}" width="${bw+16}" height="${ih}" fill="transparent"/>${f.v>0?`<path class="mk" d="M${x},${y(E.a)} v${-(h-r)} q0,${-r} ${r},${-r} h${bw-2*r} q${r},0 ${r},${r} v${h-r} z" fill="${color}"/>`:""}</g>`});
   return s+`<line x1="${L}" x2="${W-R}" y1="${y(0)}" y2="${y(0)}" stroke="var(--ink2)" stroke-opacity=".5"/></svg>`}
 function vNoAct(){vizTipInit();naEscuchar();
-  const pers=naPeriodos();if(!pers.some(p=>p[0]===NA.per))NA.per="12";const meses=naMeses(NA.per),conDatos=new Set(mesesBanco()),hoyM=todayISO().slice(0,7);
+  const pers=naPeriodos();if(!pers.some(p=>p[0]===NA.per))NA.per="todo";const meses=naMeses(NA.per),conDatos=new Set(mesesBanco()),hoyM=todayISO().slice(0,7);
   const todos=movsTodos().filter(m=>m.cat==="noact"&&meses.includes(m.mes)).map(m=>({...m,dest:naDest(m)}));
   const sal=todos.filter(m=>m.importe<0),ent=todos.filter(m=>m.importe>0);
   const selG=NA.grupo,salV=selG?sal.filter(m=>naGrupo(m.dest)===selG):sal;
@@ -4737,7 +4755,7 @@ function vNoAct(){vizTipInit();naEscuchar();
   const tabla=dl.map(d=>`<tr data-gb="naver" data-k="${esc(d.d)}" style="cursor:pointer"><td><b>${esc(d.d)}</b>${d.d.includes(" · ")?"":`<br><span class="note">sin grupo</span>`}</td><td style="text-align:right">${d.n}</td><td style="text-align:right;font-variant-numeric:tabular-nums"><b>${eur(d.v)}</b></td><td style="text-align:right">${tot?Math.round(d.v/tot*100)+" %":""}</td><td class="note" style="white-space:nowrap">${fmtFecha(d.u)}</td><td class="note">${NA.abierto===d.d?"▲":"▼"}</td></tr>
     ${NA.abierto===d.d?`<tr><td colspan="6" style="background:var(--sunk,#f6f4f4);padding:6px 8px"><div class="tbl"><table class="ft" style="min-width:640px"><thead><tr><th>Fecha</th><th>Concepto del banco</th><th>Cuenta</th><th style="text-align:right">Importe</th><th>Destino</th></tr></thead><tbody>${d.l.sort((a,b)=>String(b.fv).localeCompare(String(a.fv))).map(filaMov).join("")}</tbody></table></div></td></tr>`:""}`).join("");
   return vizCss()+`<div class="viz"><div class="bar"><h2>No es de la actividad</h2><span class="legend"><button class="btn small" data-gb="nano">← Volver a Gastos</button></span></div>
-    <p class="note">Movimientos del banco (y retiradas de la caja) clasificados como <b>«No es de la actividad»</b>: transferencias a otras cuentas para gastos de casa, cuotas, etc. No cuentan como gasto de la academia ni los ve la asesoría. Aquí se ve <b>a dónde va el dinero</b>.</p>
+    <p class="note">Desde el <b>4.º trimestre de 2026</b>. Movimientos del banco (y retiradas de la caja) clasificados como <b>«No es de la actividad»</b>: transferencias a otras cuentas para gastos de casa, cuotas, etc. No cuentan como gasto de la academia ni los ve la asesoría. Aquí se ve <b>a dónde va el dinero</b>.</p>
     <div class="petbtns" style="margin:0 0 10px">${pers.map(([k,t])=>`<button class="btn small${k===NA.per?" primary":""}" data-gb="naper" data-k="${k}">${t}</button>`).join("")}</div>
     ${!sal.length&&!ent.length?`<div class="panel"><div class="empty">${GB.ok?"No hay movimientos «No es de la actividad» en este periodo. En Gastos, pon esa categoría a las transferencias que no son de la academia.":"Cargando…"}</div></div>`:`
     <div class="tiles">${tile(vizEur(tot),selG?`Salido a «${esc(selG)}»`:"Salido en el periodo",`${salV.length} movimiento${salV.length===1?"":"s"}`)}${tile(vizEur(media),"Media al mes","meses completos")}${tile(vizEur(esteMes),"Este mes",perMesTxt(hoyM))}${aport?tile(vizEur(aport),"Entrado a la academia","dinero puesto desde fuera"):""}</div>

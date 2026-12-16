@@ -400,7 +400,7 @@ details.fh{display:block}details.fh summary{cursor:pointer}
 </main>
 <div id="layer"></div>
 <script>window.__fbListo=new Promise(r=>{window.__fbResolver=r});window.__preListo=new Promise(r=>{window.__preResolver=r})</script>
-<script type="module" src="fb.js?v=15dic-v288"></script>
+<script type="module" src="fb.js?v=16dic-v289"></script>
 <script>
 const DIAS=["Lunes","Martes","Miércoles","Jueves","Viernes"];
 const HORAS=["10-11","11-12","3-4","4-5","5-6","6-7","7-8","8-9","9-10"];
@@ -676,6 +676,10 @@ function opcionesHora(p,dia,cur){
   if(cur!=null&&!l.includes(cur))l.push(cur);
   return l.sort((u,v)=>u-v).map(t=>`<option value="${t}" ${t===cur?"selected":""}>${hm(t)}${dentroTramo(p,dia,t,t+45)?"":" (fuera de su horario)"}</option>`).join("");
 }
+/* 16/12/2026: todas las horas del centro (mañana 10:00–12:00 y tarde 15:00–21:00), para clases excepcionales fuera de horario */
+function opcionesHoraFuera(p,dia,cur){const l=[];for(const [x,y] of [[600,720],[900,1260]])for(let t=x;t+45<=y;t+=15)l.push(t);
+  if(cur!=null&&!l.includes(cur))l.push(cur);
+  return l.sort((u,v)=>u-v).map(t=>`<option value="${t}" ${t===cur?"selected":""}>${hm(t)}${dentroTramo(p,dia,t,t+45)?"":" (fuera de su horario)"}</option>`).join("")}
 const opcionesTipo=cur=>TIPO_ORD.map(t=>`<option value="${t}" ${t===cur?"selected":""}>${TIPOS[t].t}</option>`).join("");
 /* Sesiones de logopedia que se pisan o quedan fuera del horario (aviso para dirección) */
 function avisosSesiones(){
@@ -1308,7 +1312,7 @@ function idPorNombre(n){n=n.replace(/\s+/g," ").trim().toUpperCase();for(const [
 
 
 /* ---------- vistas ---------- */
-const APP_VER="15dic-v288";
+const APP_VER="16dic-v289";
 /* Desplegables (<details>): la app vuelve a dibujar la pantalla cada vez que llegan datos, y se cerraban solos. Se recuerda lo que
    la usuaria abre o cierra (por el texto del título, sin números) y se respeta al volver a dibujar (08/11/2026). */
 const DET={};const detKey=d=>{const sm=d.querySelector("summary");return sm?sm.textContent.replace(/[\d.,€]+/g,"").replace(/\s+/g," ").trim().slice(0,60):""};
@@ -2749,10 +2753,18 @@ function formMover(a,cb){
   if(fijo)h+=`<label class="f">Nuevo día de la semana<select id="mv-dia">${selOpts(DIAS,cb.aDia)}</select></label>`;
   else h+=`<div class="r2" style="display:flex;gap:8px;flex-wrap:wrap"><label class="f" style="flex:1 1 150px">Clase del<input type="date" id="mv-fde" value="${cb.fDe}" min="${mvMin()}"></label><label class="f" style="flex:1 1 150px">Pasa al<input type="date" id="mv-fa" value="${cb.fA}" min="${mvMin()}"></label></div>`;
   h+=`<label class="f">Profesora<select id="mv-profe">${selOpts(EQUIPO,B)}</select></label>`;
-  if(FLEX.has(B)){if(!tramosDe(B,dia).length)h+=`<p class="note" style="margin:0;color:var(--bad)">${esc(B)} no trabaja los ${String(dia).toLowerCase()}.</p>`;
+  /* 16/12/2026 (titular): de forma excepcional, una clase «solo una vez» puede ir fuera del horario de la profesora
+     (p. ej. Fani recupera el viernes). Hay que decir si es hora extra que paga la academia o recupera una clase suya. */
+  const fu=!fijo&&!!cb.fuera;
+  if(!fijo){h+=`<label class="chk" style="display:flex;gap:6px;align-items:flex-start;margin:2px 0"><input type="checkbox" id="mv-fuera" ${fu?"checked":""}><span><b>Fuera de su horario</b> (excepcional): ver todas las horas, aunque ${esc(B)} no trabaje ese día o a esa hora</span></label>`;
+    if(fu)h+=`<div class="aviso pend" style="display:block;margin:2px 0 6px">⚠️ <b>Clase fuera del horario de ${esc(B)}.</b> Úsalo solo de forma excepcional. ¿Qué es esta hora?
+      <label style="display:flex;gap:6px;margin-top:6px"><input type="radio" name="mv-fmot" id="mv-fmot-extra" value="extra" ${cb.fueraMot==="extra"?"checked":""}><span><b>Hora extra</b>: la academia se la paga a ${esc(B)}</span></label>
+      <label style="display:flex;gap:6px;margin-top:4px"><input type="radio" name="mv-fmot" id="mv-fmot-recup" value="recup" ${cb.fueraMot==="recup"?"checked":""}><span><b>Recupera una clase suya</b> que no pudo dar (no se paga aparte)</span></label></div>`}
+  if(FLEX.has(B)&&fu){h+=`<div style="display:flex;gap:8px;flex-wrap:wrap"><label class="f" style="flex:1 1 140px">Empieza<select id="mv-ini">${opcionesHoraFuera(B,dia,cb.aIni)}</select></label><label class="f" style="flex:1 1 140px">Tipo de sesión<select id="mv-tses">${opcionesTipo(cb.aTipo||"60")}</select></label></div>`}
+  else if(FLEX.has(B)){if(!tramosDe(B,dia).length)h+=`<p class="note" style="margin:0;color:var(--bad)">${esc(B)} no trabaja los ${String(dia).toLowerCase()}.</p>`;
     else h+=`<div style="display:flex;gap:8px;flex-wrap:wrap"><label class="f" style="flex:1 1 140px">Empieza<select id="mv-ini">${opcionesHora(B,dia,cb.aIni)}</select></label><label class="f" style="flex:1 1 140px">Tipo de sesión<select id="mv-tses">${opcionesTipo(cb.aTipo||"60")}</select></label></div>`}
-  else{const hs=DIAS.includes(dia)?horasDe(B,dia):[];if(!hs.includes(cb.aH))cb.aH=hs[0]||"";
-    h+=hs.length?`<label class="f">Hora<select id="mv-h">${hs.map(x=>`<option value="${x}" ${x===cb.aH?"selected":""}>${HLABEL[x]} · ${esIndividual(B,dia,x)?"individual":"grupo"}</option>`).join("")}</select></label>`:`<p class="note" style="margin:0;color:var(--bad)">${esc(B)} no trabaja ese día.</p>`}
+  else{const hs=DIAS.includes(dia)?(fu?HORAS.slice():horasDe(B,dia)):[];if(!hs.includes(cb.aH))cb.aH=hs[0]||"";
+    h+=hs.length?`<label class="f">Hora<select id="mv-h">${hs.map(x=>`<option value="${x}" ${x===cb.aH?"selected":""}>${HLABEL[x]}${trabaja(B,dia,x)?" · "+(esIndividual(B,dia,x)?"individual":"grupo"):" · fuera de su horario"}</option>`).join("")}</select></label>`:`<p class="note" style="margin:0;color:var(--bad)">${esc(B)} no trabaja ese día.</p>`}
   h+=`<label class="f">Nota (opcional)<textarea id="mv-nota" maxlength="300" placeholder="Por ejemplo: necesita repasar un tema concreto con ${esc(otra?B:"ella")}">${esc(cb.nota||"")}</textarea></label>${chkExc("mv-exc",a,cb.exc)}`;
   h+=`<p class="note" style="margin:0">${esDir?(fijo?"Se cambia su horario fijo al momento.":`Se cambia solo ese día (${fCorta(cb.fA)}); su horario fijo no cambia.`):otra?`Le llegará a ${esc(B)} para que lo acepte. Hasta entonces no cambia nada.`:fijo?"Se cambia su horario fijo al momento en tu agenda; el alumno lo verá en cuanto se sincronice.":"Se cambia al momento y el alumno lo ve en su calendario."}</p>`;
   h+=`<button class="btn primary" data-act="mvok">${esDir?"Cambiar el horario":otra?`Enviar a ${esc(B)}`:"Mover la clase"}</button>`;
@@ -2812,11 +2824,18 @@ async function moverClase(){
     if(!mvPasadoOk([cb.fDe,cb.fA]))return;
     if(!DIAS.includes(dia)){toast("Elige un día de lunes a viernes");return}
     if(festivoDe(cb.fA)){toast("Ese día no hay clase");return}}
-  let aObj;
-  if(FLEX.has(B)){const ini=+cb.aIni,tp=cb.aTipo||"60";if(isNaN(ini)||!tramosDe(B,dia).length){toast(`${B} no trabaja ese día`);return}
-    if(!dentroTramo(B,dia,ini,ini+TIPOS[tp].dur)){toast(`A esa hora no le da tiempo dentro del horario de ${B}`);return}
+  let aObj;const fu=!fijo&&!!cb.fuera;
+  if(fu&&cb.fueraMot!=="extra"&&cb.fueraMot!=="recup"){toast("Elige si es hora extra o si recupera una clase suya");return}
+  if(FLEX.has(B)){const ini=+cb.aIni,tp=cb.aTipo||"60";
+    if(!fu&&(isNaN(ini)||!tramosDe(B,dia).length)){toast(`${B} no trabaja ese día. Si es algo excepcional, marca «Fuera de su horario»`);return}
+    if(isNaN(ini)){toast("Elige la hora");return}
+    if(!fu&&!dentroTramo(B,dia,ini,ini+TIPOS[tp].dur)){toast(`A esa hora no le da tiempo dentro del horario de ${B}. Si es algo excepcional, marca «Fuera de su horario»`);return}
     aObj={hora:keyDeMin(ini),profe:B,ini:hm(ini),dur:TIPOS[tp].dur,tipo:tp}}
-  else{if(!cb.aH||!trabaja(B,dia,cb.aH)){toast(`${B} no trabaja ese día a esa hora`);return}aObj={hora:cb.aH,profe:B}}
+  else{if(!cb.aH||(!fu&&!trabaja(B,dia,cb.aH))){toast(`${B} no trabaja ese día a esa hora. Si es algo excepcional, marca «Fuera de su horario»`);return}aObj={hora:cb.aH,profe:B}}
+  /* solo se marca si de verdad cae fuera de su horario */
+  if(fu){const dentro=FLEX.has(B)?dentroTramo(B,dia,+cb.aIni,+cb.aIni+(aObj.dur||60)):trabaja(B,dia,aObj.hora);
+    if(!dentro){aObj.fuera=cb.fueraMot;
+      if(!confirm(`${B} no trabaja ${String(dia).toLowerCase()} ${fCorta(cb.fA)} a esa hora.\n\nSe apunta como ${cb.fueraMot==="extra"?"HORA EXTRA (la paga la academia)":"RECUPERACIÓN de una clase suya (no se paga aparte)"}.\n\n¿Seguir?`))return}}
   {const m=primariaMal(nivelDe(a),B,dia,aObj.hora,indDe(B,dia,aObj.hora,aObj.tipo));if(!excPrimOk(m,"#mv-exc"))return;if(m)aObj.excPrim=true}
   if(fijo){const de={dia:c.dia,hora:c.hora,profe:A},aa={dia,...aObj};
     if(de.dia===aa.dia&&de.hora===aa.hora&&de.profe===aa.profe&&(aa.ini||"")===(c.ini||"")){
@@ -5320,6 +5339,8 @@ document.addEventListener("change",async e=>{
   if(t.dataset&&t.dataset.foto&&t.files&&t.files[0]&&S.role==="dir"&&!S.pv){await subirFoto(t.dataset.foto,t.files[0])}
   if(t.dataset&&t.dataset.fotoprof&&t.files&&t.files[0]){const f=t.files[0];t.value="";await subirFotoProf(f)}
   if(t.id==="mv-exc"&&S.cb&&S.cb.modo==="mover"){S.cb.exc=t.checked}
+  else if(t.id==="mv-fuera"&&S.cb&&S.cb.modo==="mover"){S.cb.nota=(($("#mv-nota")||{}).value||S.cb.nota||"");S.cb.fuera=t.checked;if(!t.checked)S.cb.fueraMot="";drawCambio()}
+  else if(t.name==="mv-fmot"&&S.cb&&S.cb.modo==="mover"){S.cb.fueraMot=t.value}
   else if(t.id&&t.id.startsWith("mv-")&&t.id!=="mv-nota"&&S.cb&&S.cb.modo==="mover"){const cb=S.cb;cb.nota=(($("#mv-nota")||{}).value||cb.nota||"");
     if(t.id==="mv-fde")cb.fDe=t.value;if(t.id==="mv-fa")cb.fA=t.value;if(t.id==="mv-dia")cb.aDia=t.value;if(t.id==="mv-h")cb.aH=t.value;
     if(t.id==="mv-ini")cb.aIni=+t.value;if(t.id==="mv-tses")cb.aTipo=t.value;
@@ -5700,7 +5721,7 @@ function onLink(){
   if(S.esDir)arrancarDireccion(db);else arrancarCuenta(db,user);
 })();
 </script>
-<script src="gestion.js?v=15dic-v288"></script>
+<script src="gestion.js?v=16dic-v289"></script>
 
 
 </body></html>

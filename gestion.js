@@ -1502,7 +1502,7 @@ function enlaceCobroBase(m){
   for(const [id,a] of S.alumnos){
     const np=NORM(a.nombre).split(/[^A-Z]+/).filter(Boolean),coinc=pals.filter(w=>np.includes(w)),enObs=coinc.filter(w=>obsP.has(w)).length;
     const rs=(a.recibos||[]).filter(r=>r&&r.importe!=null);
-    const pag=rs.filter(r=>r.estado==="pagado"&&r.pagado&&forma.test(r.forma||"")&&(difDias(r.pagado,m.fv)<=3||difDias(r.pagado,m.fo)<=3));
+    const pag=rs.filter(r=>r.estado==="pagado"&&r.pagado&&forma.test(String(r.forma||"").replace(/\s+/g,""))&&(difDias(r.pagado,m.fv)<=3||difDias(r.pagado,m.fo)<=3));
     let rec=pag.filter(r=>Math.abs(+r.importe-m.importe)<0.005);
     if(!rec.length&&pag.length>1&&Math.abs(pag.reduce((x,r)=>x+(+r.importe||0),0)-m.importe)<0.005)rec=pag;
     const mismoImp=rs.filter(r=>Math.abs(+r.importe-m.importe)<0.005&&String(r.emitido||"")<=m.fv).sort((x,y)=>String(y.emitido).localeCompare(String(x.emitido)));
@@ -1517,7 +1517,7 @@ function enlaceCobroBase(m){
   if(!res.length&&palsF.length){const grupos=new Map();
     for(const [id,a] of S.alumnos){if(!a||a.baja)continue;const np=NORM(a.nombre).split(/[^A-Z]+/).filter(Boolean);for(const w of palsF.filter(w=>np.includes(w))){if(!grupos.has(w))grupos.set(w,[]);grupos.get(w).push([id,a])}}
     for(const [w,L] of grupos){if(L.length<2||L.length>4)continue;
-      const pag=L.flatMap(([id,a])=>(a.recibos||[]).filter(r=>r&&r.importe!=null&&r.estado==="pagado"&&r.pagado&&forma.test(r.forma||"")&&(difDias(r.pagado,m.fv)<=3||difDias(r.pagado,m.fo)<=3)).map(r=>({id,a,r})));
+      const pag=L.flatMap(([id,a])=>(a.recibos||[]).filter(r=>r&&r.importe!=null&&r.estado==="pagado"&&r.pagado&&forma.test(String(r.forma||"").replace(/\s+/g,""))&&(difDias(r.pagado,m.fv)<=3||difDias(r.pagado,m.fo)<=3)).map(r=>({id,a,r})));
       const pen=L.flatMap(([id,a])=>(a.recibos||[]).filter(r=>r&&r.importe!=null&&r.estado==="pendiente"&&String(r.emitido||"")<=m.fv&&String(r.emitido||"")>=sumaDias(m.fv,-95)).map(r=>({id,a,r})));
       for(const [lista,pagado] of [[pag,true],[pen,false]]){if(lista.length<2||lista.length>8)continue;
         if(Math.abs(lista.reduce((x,y)=>x+(+y.r.importe||0),0)-m.importe)<0.005&&new Set(lista.map(y=>y.id)).size>1){const ids=[...new Set(lista.map(y=>y.id))];
@@ -1527,7 +1527,7 @@ function enlaceCobroBase(m){
   /* 16/12/2026 (titular): «Clase Ainara y Ana» (85 €): salen las dos hermanas como «puede ser». Si los recibos de las candidatas
      JUNTOS dan el importe (pagados con esa forma cerca de la fecha o, si no, pendientes), es un pago de los hermanos. */
   if(res.length>1&&!res[0].pagado){const top=res.filter(r=>r.pt>=4).slice(0,4);
-    const pag=top.flatMap(({id,a})=>(a.recibos||[]).filter(r=>r&&r.importe!=null&&r.estado==="pagado"&&r.pagado&&forma.test(r.forma||"")&&(difDias(r.pagado,m.fv)<=3||difDias(r.pagado,m.fo)<=3)).map(r=>({id,a,r})));
+    const pag=top.flatMap(({id,a})=>(a.recibos||[]).filter(r=>r&&r.importe!=null&&r.estado==="pagado"&&r.pagado&&forma.test(String(r.forma||"").replace(/\s+/g,""))&&(difDias(r.pagado,m.fv)<=3||difDias(r.pagado,m.fo)<=3)).map(r=>({id,a,r})));
     const pen=top.flatMap(({id,a})=>(a.recibos||[]).filter(r=>r&&r.importe!=null&&r.estado==="pendiente"&&String(r.emitido||"")<=m.fv&&String(r.emitido||"")>=sumaDias(m.fv,-95)).map(r=>({id,a,r})));
     for(const [lista,pagado] of [[pag,true],[pen,false]]){const sub=sumaExacta(lista,m.importe);
       if(sub&&new Set(sub.map(y=>y.id)).size>1){const ids=[...new Set(sub.map(y=>y.id))];return [{id:ids[0],a:S.alumnos.get(ids[0]),pt:7,rec:sub.map(y=>y.r),pagado,fam:ids.slice(1).map(i=>({id:i,a:S.alumnos.get(i)}))}]}}}
@@ -2473,7 +2473,9 @@ function vContadores(){const C=GT.facCont||contadores(),ed=!!GT.facCont,y=new Da
    - Contado: según se ingresa en el cajero, por orden de antigüedad: los albaranes en contado más antiguos sin facturar
      hasta cubrir lo ingresado (desde el día 1 del primer mes con extractos del banco).
    Lo cobrado en contado que aún no se ha ingresado queda como «efectivo cobrado pendiente de facturar». */
-const tipoForma=f=>/tarj|tpv|dat[aá]fono/i.test(f)?"tpv":/bizum/i.test(f)?"bizum":/transf/i.test(f)?"transf":/efect|contado|met[aá]lico/i.test(f)?"ef":"otras";
+/* 17/12/2026: el PDF de Argos parte a veces la palabra («Trans ferencia», «BIZ UMM»): se miran sin espacios */
+const tipoForma=f0=>{const f=String(f0||"").replace(/\s+/g,"");return tipoForma0(f)};
+const tipoForma0=f=>/tarj|tpv|dat[aá]fono/i.test(f)?"tpv":/bizum/i.test(f)?"bizum":/transf/i.test(f)?"transf":/efect|contado|met[aá]lico/i.test(f)?"ef":"otras";
 function ensayoFacturas(lun){const dom=sumaDias(lun,6),C=contadores(),pag=[];
   for(const [id,a] of S.alumnos)for(const r of a.recibos||[]){if(!r||r.estado!=="pagado")continue;const fp=String(r.pagado||"").slice(0,10);if(!fp)continue;
     pag.push({id,a,r,fp,imp:+r.importe||0,forma:r.forma||"",t:tipoForma(r.forma||"")})}
@@ -2519,7 +2521,7 @@ const nombreEn=(txt,nom)=>{if(!txt)return false;const T=sinEsp(txt),ws=String(no
   return ws.length>=2&&ws.filter(w=>T.includes(w)).length>=Math.max(2,ws.length-1)};
 function cuadreArgos(){const desde=docDesde(),hasta=CQ_FIN<todayISO()?CQ_FIN:todayISO();
   const meses=[];for(let m=desde.slice(0,7);m<=hasta.slice(0,7);m=sumaDias(m+"-28",5).slice(0,7))meses.push(m);
-  const fv=t=>/tarj|tpv|dat[aá]fono/i.test(t)?"tarjeta":/bizum/i.test(t)?"bizum":/transf/i.test(t)?"transf":/efect|contado|met[aá]lico/i.test(t)?"efectivo":/beca/i.test(t)?"beca":"otras";
+  const fv=t0=>{const t=String(t0||"").replace(/\s+/g,"");return fv0(t)},fv0=t=>/tarj|tpv|dat[aá]fono/i.test(t)?"tarjeta":/bizum/i.test(t)?"bizum":/transf/i.test(t)?"transf":/efect|contado|met[aá]lico/i.test(t)?"efectivo":/beca/i.test(t)?"beca":"otras";
   const filas=meses.map(mes=>{const b={tarjeta:0,bizum:0,transf:0,efectivo:0},cat={tpv:"tarjeta",bizum:"bizum",transf:"transf",deposito:"efectivo"};
     for(const m of movsTodos()){const f=fMov(m);if(m.cuenta==="caja"||!cat[m.cat]||!String(f).startsWith(mes)||f<desde||f>hasta)continue;b[cat[m.cat]]=r2(b[cat[m.cat]]+m.importe)}
     const v=ventasMes(mes),l=v?v.l.filter(f=>f.f>=desde&&f.f<=hasta):[],a={tarjeta:0,bizum:0,transf:0,efectivo:0,beca:0,otras:0};
@@ -3779,12 +3781,12 @@ function descItems(){const out=[],add=x=>{x.k=hashTxt(x.src);out.push(x)},desde=
     add({src:`man|${mk}`,h:m.h||"",tipo:m.tipo||"Efectivo",fecha:m.fecha,imp:+m.imp||0,mk,mes:d.id,det:`Descuadre apuntado a mano${m.nota?": «"+m.nota+"»":""} · ${m.por||""}. ${(+m.imp||0)<0?"Falta ese dinero":"Sobra ese dinero"}: busca qué cobro no se apuntó o se apuntó con otra forma de pago`})}
   /* 16/11/2026 (titular): descuadres apuntados a mano en la caja de Argos («DESCUADRE CAJA −25 €») */
   {const AC=argosCajaDias();for(const d of Object.keys(AC).sort()){if(d<desde)continue;(AC[d].f||[]).forEach((x,i)=>{if(!/DESCUADRE/i.test(String(x.c||"")+" "+String(x.o||"")))return;
-    add({src:`acjd|${d}|${i}|${x.imp}`,h:x.h||"",tipo:esTarj(x.fp)?"Tarjeta":/bizum/i.test(x.fp||"")?"Bizum":/transf/i.test(x.fp||"")?"Transferencia":"Efectivo",fecha:d,imp:+x.imp||0,
+    add({src:`acjd|${d}|${i}|${x.imp}`,h:x.h||"",tipo:esTarj(x.fp)?"Tarjeta":/bizum/i.test(x.fp||"")?"Bizum":/transf/i.test(String(x.fp||"").replace(/\s+/g,""))?"Transferencia":"Efectivo",fecha:d,imp:+x.imp||0,
       det:`Descuadre apuntado en la caja de Argos: «${x.c||"Descuadre"}»${x.h?" a las "+x.h:""}. ${(+x.imp||0)<0?"Falta ese dinero en la caja: busca qué cobro no se apuntó o se apuntó con otra forma de pago":"Sobra ese dinero en la caja: busca qué cobro falta por apuntar"}`})})}}
   /* 30/11/2026: descuadres de las líneas manuales del PDF «Caja detalle» de Argos */
   for(const d of GB.docs)for(const [dia,v] of Object.entries(d.argosCajaM||{})){if(!v||!Array.isArray(v.m)||dia<desde)continue;
     v.m.forEach((x,i)=>{if(!/DESCUADRE/.test(x.cz||String(x.c||"").replace(/\s/g,"").toUpperCase()))return;
-      add({src:`acjm|${dia}|${i}|${x.imp}`,tipo:esTarj(x.fp)?"Tarjeta":/bizum/i.test(x.fp||"")?"Bizum":/transf/i.test(x.fp||"")?"Transferencia":"Efectivo",fecha:dia,imp:+x.imp||0,
+      add({src:`acjm|${dia}|${i}|${x.imp}`,tipo:esTarj(x.fp)?"Tarjeta":/bizum/i.test(x.fp||"")?"Bizum":/transf/i.test(String(x.fp||"").replace(/\s+/g,""))?"Transferencia":"Efectivo",fecha:dia,imp:+x.imp||0,
         det:`Descuadre apuntado en la caja de Argos: «${x.cz==="DESCUADRE"?"DESCUADRE":(x.c||"Descuadre")}». ${(+x.imp||0)<0?"Falta ese dinero en la caja: busca qué cobro no se apuntó o se apuntó con otra forma de pago":"Sobra ese dinero en la caja: busca qué cobro falta por apuntar"}`})})}
   /* bizum y transferencias sin alumno */
   for(const m of movsTodos())if(["bizum","transf"].includes(m.cat)&&m.importe>0&&String(m.fv||"")>=desde&&!m.enl&&!enlaceCobro(m).length)

@@ -400,7 +400,7 @@ details.fh{display:block}details.fh summary{cursor:pointer}
 </main>
 <div id="layer"></div>
 <script>window.__fbListo=new Promise(r=>{window.__fbResolver=r});window.__preListo=new Promise(r=>{window.__preResolver=r})</script>
-<script type="module" src="fb.js?v=17dic-v295"></script>
+<script type="module" src="fb.js?v=17dic-v296"></script>
 <script>
 const DIAS=["Lunes","Martes","Miércoles","Jueves","Viernes"];
 const HORAS=["10-11","11-12","3-4","4-5","5-6","6-7","7-8","8-9","9-10"];
@@ -1312,7 +1312,7 @@ function idPorNombre(n){n=n.replace(/\s+/g," ").trim().toUpperCase();for(const [
 
 
 /* ---------- vistas ---------- */
-const APP_VER="17dic-v295";
+const APP_VER="17dic-v296";
 /* Desplegables (<details>): la app vuelve a dibujar la pantalla cada vez que llegan datos, y se cerraban solos. Se recuerda lo que
    la usuaria abre o cierra (por el texto del título, sin números) y se respeta al volver a dibujar (08/11/2026). */
 const DET={};const detKey=d=>{const sm=d.querySelector("summary");return sm?sm.textContent.replace(/[\d.,€]+/g,"").replace(/\s+/g," ").trim().slice(0,60):""};
@@ -1835,7 +1835,7 @@ const nzN=v=>String(v||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toUpperCase()
 const isoDeES=v=>{const m=String(v||"").match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);if(!m)return "";const y=m[3].length===2?"20"+m[3]:m[3];return `${y}-${m[2].padStart(2,"0")}-${m[1].padStart(2,"0")}`};
 const numES=v=>{if(typeof v==="number")return v;const t=String(v||"").replace(/[^\d,.-]/g,"");if(!t)return null;const n=t.includes(",")?parseFloat(t.replace(/\./g,"").replace(",",".")):parseFloat(t);return isNaN(n)?null:n};
 const estadoArgos=v=>/anulad/i.test(v)?"anulado":/pendiente/i.test(v)?"pendiente":/pagad|factur|cobrad/i.test(v)?"pagado":"pendiente";
-const formaArgos=v=>String(v||"").replace(/BIZ\s*UMM/i,"BIZUM").replace(/\s+/g," ").replace(/^-$/,"").trim();
+const formaArgos=v=>String(v||"").replace(/BIZ\s*UMM/i,"BIZUM").replace(/TRANS\s+FERENCIA/i,"Transferencia").replace(/LIQUIDACI[OÓ]N\s+BECA/i,"Liquidación beca").replace(/\s+/g," ").replace(/^-$/,"").trim();
 const movilesDe=v=>[...new Set((String(v||"").match(/(?:\+?34[\s.-]?)?[67](?:[\s.-]?\d){8}/g)||[]).map(x=>x.replace(/\D/g,"").slice(-9)))];
 function leerAlbaranesPdf(pages){
   let cols=null,cur=null;const out=[];
@@ -5734,7 +5734,7 @@ function onLink(){
   if(S.esDir)arrancarDireccion(db);else arrancarCuenta(db,user);
 })();
 </script>
-<script src="gestion.js?v=17dic-v295"></script>
+<script src="gestion.js?v=17dic-v296"></script>
 
 
 </body></html>

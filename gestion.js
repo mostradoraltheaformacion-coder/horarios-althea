@@ -1627,7 +1627,9 @@ function buscarMov(c,usados){
   if(c.tipo==="TC1"){const f0=c.fechas[0]||"";const l=todos.filter(m=>!usados.has(m.id)&&m.importe<0&&c.importe!=null&&Math.abs(-m.importe-c.importe)<0.005&&(m.cat==="ssemp"||/TGSS|SEGURIDAD SOCIAL/i.test(m.concepto))&&(!f0||(m.fv>=f0&&difDias(m.fv,f0)<=60)));
     const o=l.filter(libre).sort((a,b)=>String(a.fv).localeCompare(String(b.fv)));if(o.length)c.seguro=o.length===1;return o[0]||l[0]||null}
   /* Factura con el CIF del emisor en el concepto o la referencia del adeudo y el mismo importe: segura */
-  if(c.tipo==="Factura"&&c.cifs&&c.cifs.length){const tot=c.importe;const l=todos.filter(m=>!usados.has(m.id)&&m.importe<0&&tot!=null&&Math.abs(-m.importe-tot)<0.005&&c.cifs.some(x=>(m.concepto+" "+m.ref1+" "+m.ref2+" "+(m.obs||"")).toUpperCase().replace(/[-.\s]/g,"").includes(x)));
+  /* 19/12/2026: una factura mensual (Siemens, 81,07 €) se enganchó al cargo del mismo día de 2025. Solo cargos a menos de 75 días de alguna fecha de la factura */
+  const fCerca=m=>!(c.fechas&&c.fechas.length)||c.fechas.some(f=>difDias(m.fv,f)<=75);
+  if(c.tipo==="Factura"&&c.cifs&&c.cifs.length){const tot=c.importe;const l=todos.filter(m=>!usados.has(m.id)&&fCerca(m)&&m.importe<0&&tot!=null&&Math.abs(-m.importe-tot)<0.005&&c.cifs.some(x=>(m.concepto+" "+m.ref1+" "+m.ref2+" "+(m.obs||"")).toUpperCase().replace(/[-.\s]/g,"").includes(x)));
     if(l.length===1){c.seguro=true;return l[0]}
     if(l.length>1){const cerca=m=>Math.min(...(c.fechas.length?c.fechas:[m.fv]).map(f=>m.fv>=f?difDias(m.fv,f):999));const o=l.filter(libre).sort((a,b)=>cerca(a)-cerca(b));if(o.length){c.seguro=true;return o[0]}}}
   let ms=todos.filter(m=>!usados.has(m.id)&&(!cuentas.length||cuentas.includes(m.cuenta)));
@@ -1662,8 +1664,11 @@ async function gbSubirJustificantes(files){
       if(await paqueteA3(f,items)){GB.just.hecho++;continue}
       const c=leerComprobante(items);c.slot=["Factura","TC1"].includes(c.tipo)?"doc":"just";const quien=c.ordenante||(c.tipo==="Factura"?"Factura "+f.name.replace(/\.pdf$/i,""):c.tipo)||f.name,firma=hashTxt([c.tipo,c.ibans.join(),c.ref,c.importe,c.fv,c.refs.join(),c.ordenante,c.obs,(c.tpv||[]).map(o=>o.f+o.imp+o.tarj).join()].join("|"));
       if(vistos.has(firma)){GB.just.ya.push(`${quien} · repetido en esta subida`);GB.just.hecho++;continue}vistos.add(firma);f.__firma=firma;
-      const prev=movsTodos().find(x=>x.jf===firma||x.df===firma);
-      if(prev&&prev.df===firma){GB.just.ya.push(`${quien} · ya estaba subido (${fmtFecha(prev.fv)} · ${eur(Math.abs(prev.importe))})`);GB.just.hecho++;continue}
+      let prev=movsTodos().find(x=>x.jf===firma||x.df===firma);
+      if(prev&&prev.df===firma&&c.slot==="doc"&&c.fechas&&c.fechas.length&&!c.fechas.some(f=>difDias(prev.fv,f)<=75)){
+        await S.db.doc("banco/"+prev.mes).update({["movs."+prev.id+".doc"]:null,["movs."+prev.id+".df"]:null});const dd=GB.docs.find(y=>y.id===prev.mes);if(dd&&dd.movs[prev.id])Object.assign(dd.movs[prev.id],{doc:null,df:null});
+        GB.just.fix=(GB.just.fix||0)+1;prev=null}
+      else if(prev&&prev.df===firma){GB.just.ya.push(`${quien} · ya estaba subido (${fmtFecha(prev.fv)} · ${eur(Math.abs(prev.importe))})`);GB.just.hecho++;continue}
       if(prev&&c.importe!=null&&Math.abs(Math.abs(prev.importe)-c.importe)>0.005){
         /* se colocó mal (versión anterior): se quita de ahí, y de los movimientos que compartían ese PDF, y se vuelve a colocar */
         for(const x of movsTodos().filter(x=>x.just&&prev.just&&x.just.id===prev.just.id)){await S.db.doc("banco/"+x.mes).update({["movs."+x.id+".just"]:null,["movs."+x.id+".jf"]:null,["movs."+x.id+".tpv"]:null,["movs."+x.id+".ordenante"]:"",["movs."+x.id+".obs"]:""});

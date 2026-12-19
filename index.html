@@ -400,7 +400,7 @@ details.fh{display:block}details.fh summary{cursor:pointer}
 </main>
 <div id="layer"></div>
 <script>window.__fbListo=new Promise(r=>{window.__fbResolver=r});window.__preListo=new Promise(r=>{window.__preResolver=r})</script>
-<script type="module" src="fb.js?v=19dic-v298"></script>
+<script type="module" src="fb.js?v=19dic-v299"></script>
 <script>
 const DIAS=["Lunes","Martes","Miércoles","Jueves","Viernes"];
 const HORAS=["10-11","11-12","3-4","4-5","5-6","6-7","7-8","8-9","9-10"];
@@ -1312,7 +1312,7 @@ function idPorNombre(n){n=n.replace(/\s+/g," ").trim().toUpperCase();for(const [
 
 
 /* ---------- vistas ---------- */
-const APP_VER="19dic-v298";
+const APP_VER="19dic-v299";
 /* Desplegables (<details>): la app vuelve a dibujar la pantalla cada vez que llegan datos, y se cerraban solos. Se recuerda lo que
    la usuaria abre o cierra (por el texto del título, sin números) y se respeta al volver a dibujar (08/11/2026). */
 const DET={};const detKey=d=>{const sm=d.querySelector("summary");return sm?sm.textContent.replace(/[\d.,€]+/g,"").replace(/\s+/g," ").trim().slice(0,60):""};
@@ -3179,7 +3179,8 @@ async function hacerCopia(){
     const out={app:"Horarios Althea",version:typeof APP_VER!=="undefined"?APP_VER:"",fecha:nowISO(),colecciones:{},errores:[]};
     /* Si una colección no se puede leer, se apunta y se sigue. De archivos solo va la ficha (sin el contenido, que va aparte). */
     for(const c of COPIA_COLS){
-      try{setStatus("Copia: "+c+"…");const q=await S.db.collection(c).limit(5000).get();out.colecciones[c]={};
+      /* 19/12/2026: sin límite de documentos (antes se cortaba en 5000 por colección) */
+      try{setStatus("Copia: "+c+"…");const q=await S.db.collection(c).get();out.colecciones[c]={};
         q.docs.forEach(d=>{let x=d.data();if(c==="archivos"&&x&&"d" in x){const {d:_d,...m}=x;x=m}out.colecciones[c][d.id]=x})}catch(e){out.errores.push(c)}}
     zip.file(raiz+`datos/copia-althea-${dia}.json`,JSON.stringify(out,null,1));
     /* código de la app, tal como está publicado ahora */
@@ -5734,7 +5735,7 @@ function onLink(){
   if(S.esDir)arrancarDireccion(db);else arrancarCuenta(db,user);
 })();
 </script>
-<script src="gestion.js?v=19dic-v298"></script>
+<script src="gestion.js?v=19dic-v299"></script>
 
 
 </body></html>

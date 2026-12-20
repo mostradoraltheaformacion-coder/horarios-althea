@@ -374,14 +374,25 @@ function cbHoy(){const hoy=todayISO(),out=new Map();if(!DIAS.includes(diaDe(hoy)
   return [...out.values()].sort((u,v)=>u.ini-v.ini||String(u.a.nombre).localeCompare(String(v.a.nombre),"es"))}
 function cbReclamar(){const l=[];for(const [id,a] of sortedAlumnos()){if(typeof esperaBeca==="function"&&esperaBeca(a))continue;const rs=cbPend(a,id);if(rs.length>=2)l.push({id,a,rs,rec:(a.waRec||{}).reclamo||""})}
   return l.sort((x,y)=>(!!x.rec-!!y.rec)||String(x.rec).localeCompare(String(y.rec))||cbTot(y.rs)-cbTot(x.rs))}
-function cbFila(id,a,rs,extra,conWa){const tel=(contactosAl(a)[0]||{}).tel||"",beca=typeof esperaBeca==="function"&&esperaBeca(a),rec=(a.waRec||{}).reclamo;
+/* 20/12/2026 (titular): notas internas de cobro por alumno («me pagó pero no lo anoté», «paga el día 5», «revisar este recibo»…).
+   Colección cbNotas/<alumnoId> = {l:[{txt,por,t}]}. La leen y escriben dirección, mostrador y Ainea; NO las familias ni las profesoras. */
+const CN={m:{},sub:null};
+function cnEscuchar(){if(CN.sub||!S.db||S.role!=="dir")return;try{CN.sub=S.db.collection("cbNotas").onSnapshot(q=>{const m={};q.docs.forEach(d=>m[d.id]=(d.data().l||[]));CN.m=m;if(S.view==="cobros")render()},()=>{})}catch(_){}}
+function cnHtml(id){const l=CN.m[id]||[];if(!l.length)return "";
+  return `<div style="margin-top:6px;padding:6px 8px;background:#fff8e1;border-left:3px solid #e0a800;border-radius:6px">${l.slice().reverse().map((n,i)=>`<div class="note" style="color:var(--ink);margin:2px 0">📝 ${esc(n.txt)} <span class="note">— ${esc(n.por||"")} · ${esc(fmtFecha(String(n.t||"").slice(0,10)))}</span> <a href="#" data-cnquita="${esc(id)}" data-i="${l.length-1-i}" title="Quitar esta nota" style="color:var(--bad);text-decoration:none">×</a></div>`).join("")}</div>`}
+async function cnGuardar(id,l){try{await S.db.doc("cbNotas/"+id).set({l,t:nowISO()});CN.m[id]=l;render();return true}catch(e){toast(/perm/i.test(String(e&&e.message))?"Faltan permisos: hay que publicar las reglas nuevas en Firebase.":"No se ha podido guardar la nota");return false}}
+document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.closest("[data-cnadd],[data-cnquita]");if(!t)return;e.preventDefault();
+  if(t.dataset.cnadd){const id=t.dataset.cnadd,a=S.alumnos.get(id);const txt=prompt(`Nota de cobro para ${a?titulo(a.nombre):"este alumno"}:\n(p. ej. «me pagó en efectivo y no lo anoté», «paga el día 5», «revisar el recibo de noviembre»)`);
+    if(!txt||!txt.trim())return;await cnGuardar(id,[...(CN.m[id]||[]),{txt:txt.trim().slice(0,300),por:quienSoy(),t:nowISO()}]);return}
+  const id=t.dataset.cnquita,i=+t.dataset.i,l=(CN.m[id]||[]).slice();if(!l[i]||!confirm("¿Quitar esta nota?\n\n«"+l[i].txt+"»"))return;l.splice(i,1);await cnGuardar(id,l)});
+function cbFila(id,a,rs,extra,conWa){cnEscuchar();const tel=(contactosAl(a)[0]||{}).tel||"",beca=typeof esperaBeca==="function"&&esperaBeca(a),rec=(a.waRec||{}).reclamo;
   return `<div class="row" style="flex-wrap:wrap;gap:8px;align-items:flex-start;padding:8px 0">
     <span style="flex:1 1 260px;min-width:0"><a href="#" data-act="ir" data-id="${esc(id)}" style="color:inherit"><b>${esc(titulo(a.nombre))}</b></a>${extra||""}${a.baja?` <span class="badge b-pend">de baja</span>`:""}${beca?` <span class="badge b-pend">espera beca</span>`:""}
       <br>${rs.length?rs.map(r=>`<span class="note">${esc(nombreMes(r.emitido)||fmtFecha(r.emitido))}${r.curso||r.concepto?` · ${esc(r.curso||r.concepto)}`:""}${r.numero?` · ${esc(r.numero)}`:""} · <b>${eur(+r.importe||0)}</b></span>`).join("<br>"):`<span class="note">Al día: no tiene recibos pendientes.</span>`}
-      ${rec?`<br><span class="note">Reclamado por WhatsApp el ${fmtFecha(String(rec).slice(0,10))}</span>`:""}</span>
+      ${rec?`<br><span class="note">Reclamado por WhatsApp el ${fmtFecha(String(rec).slice(0,10))}</span>`:""}${cnHtml(id)}</span>
     ${rs.length?`<b style="font-variant-numeric:tabular-nums;min-width:70px;text-align:right">${eur(cbTot(rs))}</b>
       <span style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn small primary" data-cb="cobrar" data-id="${esc(id)}">Cobrar</button>
-      ${conWa&&!beca?(tel?`<button class="btn small" data-cb="wa" data-id="${esc(id)}">WhatsApp</button>`:`<span class="note">sin teléfono</span>`)+`<button class="btn small" data-cb="ok" data-id="${esc(id)}" title="Ya se ha reclamado de otra forma">${rec?"Reclamado otra vez":"Ya reclamado"}</button>`:""}${!beca&&S.role==="dir"&&!esMos()?`<button class="btn small" data-act="becasi" data-id="${esc(id)}" title="No reclamarle: está esperando una beca. Todos sus recibos pendientes esperan la beca">Espera beca</button>`:""}</span>`:""}</div>`}
+      ${conWa&&!beca?(tel?`<button class="btn small" data-cb="wa" data-id="${esc(id)}">WhatsApp</button>`:`<span class="note">sin teléfono</span>`)+`<button class="btn small" data-cb="ok" data-id="${esc(id)}" title="Ya se ha reclamado de otra forma">${rec?"Reclamado otra vez":"Ya reclamado"}</button>`:""}<button class="btn small" data-cnadd="${esc(id)}" title="Apuntar algo sobre este cobro (solo lo ve el centro)">📝 Nota</button>${!beca&&S.role==="dir"&&!esMos()?`<button class="btn small" data-act="becasi" data-id="${esc(id)}" title="No reclamarle: está esperando una beca. Todos sus recibos pendientes esperan la beca">Espera beca</button>`:""}</span>`:""}</div>`}
 function vCobrosRes(){const q=nzS(S.cbQ);
   if(q.length>=2){const l=sortedAlumnos().filter(([,x])=>nzS(x.nombre).includes(q)).slice(0,25);
     if(!l.length)return `<div class="panel"><p class="note">No hay ningún alumno con ese nombre.</p></div>`;

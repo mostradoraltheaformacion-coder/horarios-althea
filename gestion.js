@@ -381,7 +381,7 @@ function cbFila(id,a,rs,extra,conWa){const tel=(contactosAl(a)[0]||{}).tel||"",b
       ${rec?`<br><span class="note">Reclamado por WhatsApp el ${fmtFecha(String(rec).slice(0,10))}</span>`:""}</span>
     ${rs.length?`<b style="font-variant-numeric:tabular-nums;min-width:70px;text-align:right">${eur(cbTot(rs))}</b>
       <span style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn small primary" data-cb="cobrar" data-id="${esc(id)}">Cobrar</button>
-      ${conWa&&!beca?(tel?`<button class="btn small" data-cb="wa" data-id="${esc(id)}">WhatsApp</button>`:`<span class="note">sin teléfono</span>`)+`<button class="btn small" data-cb="ok" data-id="${esc(id)}" title="Ya se ha reclamado de otra forma">${rec?"Reclamado otra vez":"Ya reclamado"}</button>`:""}</span>`:""}</div>`}
+      ${conWa&&!beca?(tel?`<button class="btn small" data-cb="wa" data-id="${esc(id)}">WhatsApp</button>`:`<span class="note">sin teléfono</span>`)+`<button class="btn small" data-cb="ok" data-id="${esc(id)}" title="Ya se ha reclamado de otra forma">${rec?"Reclamado otra vez":"Ya reclamado"}</button>`:""}${!beca&&S.role==="dir"&&!esMos()?`<button class="btn small" data-act="becasi" data-id="${esc(id)}" title="No reclamarle: está esperando una beca. Todos sus recibos pendientes esperan la beca">Espera beca</button>`:""}</span>`:""}</div>`}
 function vCobrosRes(){const q=nzS(S.cbQ);
   if(q.length>=2){const l=sortedAlumnos().filter(([,x])=>nzS(x.nombre).includes(q)).slice(0,25);
     if(!l.length)return `<div class="panel"><p class="note">No hay ningún alumno con ese nombre.</p></div>`;

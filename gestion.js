@@ -395,16 +395,36 @@ function vCobros(){if(!cajaVer())return `<div class="empty">Solo dirección y mo
   <p class="note" style="margin-top:0">Recibos sin pagar desde ${esc(nombreMes(ATR_DESDE()+"-01"))}. Para cobrar, pulsa «Cobrar» (te lleva a la Caja con el alumno elegido).${cajaPrueba()?" Hasta enero, cobra también en Argos como siempre.":""}</p>
   <label class="f" style="max-width:460px">Buscar alumno<input type="search" id="cb-q" value="${esc(S.cbQ||"")}" placeholder="Nombre o apellidos (deja vacío para ver los de hoy)" autocomplete="off"></label>
   <div id="cb-res" style="margin-top:10px">${vCobrosRes()}</div>
-  <h3 class="sec">Para reclamar: 2 o más recibos pendientes <span class="note" style="font-weight:400">· ${R.length} alumno${R.length===1?"":"s"}${sin?` · ${sin} sin reclamar`:""}</span></h3>
-  <p class="note" style="margin-top:0">«WhatsApp» abre el chat de la familia con el mensaje escrito (los recibos y el Bizum). Debajo: los que deben un solo recibo atrasado y los que esperan beca.</p>
-  <div class="panel">${R.length?R.map(x=>cbFila(x.id,x.a,x.rs,"",true)).join(""):`<p class="note">Nadie tiene 2 o más recibos pendientes.</p>`}</div>
-  ${(()=>{/* 20/12/2026 (titular): faltaban los que deben UN solo recibo de un mes ya pasado (atrasados, pero no salían para reclamar) */
-    const mesHoy=todayISO().slice(0,7),U=sortedAlumnos().filter(([,a])=>!(typeof esperaBeca==="function"&&esperaBeca(a))).map(([id,a])=>({id,a,rs:cbPend(a,id)})).filter(x=>x.rs.length===1&&String(x.rs[0].emitido||"").slice(0,7)<mesHoy);
-    return U.length?`<details style="margin-top:14px"${S.cbUnoOpen?" open":""} ontoggle="S.cbUnoOpen=this.open"><summary><h3 class="sec" style="display:inline">Un recibo atrasado</h3> <span class="note">· ${U.length} alumno${U.length===1?"":"s"} · ${eur(r2(U.reduce((s,x)=>s+cbTot(x.rs),0)))} · de meses anteriores</span></summary>
-      <p class="note">Deben un solo recibo, de un mes ya pasado. Los del mes en curso no salen aquí: aún están a tiempo.</p><div class="panel">${U.map(x=>cbFila(x.id,x.a,x.rs,"",true)).join("")}</div></details>`:""})()}
-  ${(()=>{const B=typeof esperaBeca==="function"?sortedAlumnos().filter(([,a])=>esperaBeca(a)).map(([id,a])=>({id,a,rs:cbPend(a,id)})).filter(x=>x.rs.length):[];
-    return B.length?`<details style="margin-top:14px"${S.cbBecaOpen?" open":""} ontoggle="S.cbBecaOpen=this.open"><summary><h3 class="sec" style="display:inline">Esperando beca</h3> <span class="note">· ${B.length} alumno${B.length===1?"":"s"} · ${eur(r2(B.reduce((s,x)=>s+cbTot(x.rs),0)))} · no se reclaman</span></summary>
-      <p class="note">Sus recibos se cobran cuando llegue la beca (en Caja, forma «Beca»).</p><div class="panel">${B.map(x=>cbFila(x.id,x.a,x.rs,"",false)).join("")}</div></details>`:""})()}`}
+  ${vCbResumen()}`}
+/* 20/12/2026 (titular): total pendiente de cobro y fichas por categoría (pulsar para ver la lista). Cada alumno va en UNA sola categoría,
+   para que la suma de las fichas sea el total:
+   beca → «Esperando beca» · de baja → «Dados de baja» · 2 o más recibos → «2 o más recibos» · 1 recibo de un mes pasado → «Un recibo atrasado» ·
+   1 recibo del mes en curso → «Solo el de este mes». */
+const CB_CATS=[["reclamar","2 o más recibos","Para reclamar: deben varios meses"],["uno","Un recibo atrasado","Deben un solo recibo de un mes ya pasado"],
+  ["mes","Solo el de este mes","Solo deben el recibo del mes en curso: aún están a tiempo"],["baja","Dados de baja","Ya no vienen y dejaron recibos sin pagar"],["beca","Esperando beca","Se cobran cuando llegue la beca: no se reclaman"]];
+function cbCategorias(){const mesHoy=todayISO().slice(0,7),C={reclamar:[],uno:[],mes:[],baja:[],beca:[]};
+  for(const [id,a] of sortedAlumnos()){const rs=cbPend(a,id);if(!rs.length)continue;const x={id,a,rs,rec:(a.waRec||{}).reclamo||""};
+    if(typeof esperaBeca==="function"&&esperaBeca(a))C.beca.push(x);else if(a.baja)C.baja.push(x);else if(rs.length>=2)C.reclamar.push(x);
+    else if(String(rs[0].emitido||"").slice(0,7)<mesHoy)C.uno.push(x);else C.mes.push(x)}
+  C.reclamar.sort((x,y)=>(!!x.rec-!!y.rec)||String(x.rec).localeCompare(String(y.rec))||cbTot(y.rs)-cbTot(x.rs));
+  for(const k of ["uno","mes","baja","beca"])C[k].sort((x,y)=>cbTot(y.rs)-cbTot(x.rs));return C}
+function vCbResumen(){const C=cbCategorias(),tot=k=>r2(C[k].reduce((s,x)=>s+cbTot(x.rs),0)),nr=k=>C[k].reduce((s,x)=>s+x.rs.length,0);
+  const T=r2(CB_CATS.reduce((s,[k])=>s+tot(k),0)),NR=CB_CATS.reduce((s,[k])=>s+nr(k),0),NA=CB_CATS.reduce((s,[k])=>s+C[k].length,0);
+  if(!S.cbCat||!C[S.cbCat])S.cbCat="reclamar";const sel=S.cbCat,L=C[sel],cat=CB_CATS.find(c=>c[0]===sel);
+  const col={reclamar:"var(--bad,#b3261e)",uno:"#c77700",mes:"#3a7bd5",baja:"#7a6f6f",beca:"#2e8b57"};
+  const barra=T>0?`<div style="display:flex;height:12px;border-radius:6px;overflow:hidden;margin:10px 0 4px;background:var(--line)" role="img" aria-label="Reparto del total pendiente">${CB_CATS.filter(([k])=>tot(k)>0).map(([k,t])=>`<span title="${esc(t)}: ${eur(tot(k))}" style="width:${tot(k)/T*100}%;background:${col[k]};border-right:2px solid var(--surface,#fff)"></span>`).join("")}</div>`:"";
+  const ficha=([k,t])=>`<button class="tile" data-cbcat="${k}" style="text-align:left;cursor:pointer;border:${k===sel?"2px solid "+col[k]:"1px solid var(--line)"};background:var(--surface,#fff);border-radius:12px;padding:10px 12px;min-width:150px;flex:1 1 150px">
+      <span style="display:flex;align-items:center;gap:6px"><span style="width:10px;height:10px;border-radius:50%;background:${col[k]};flex:none"></span><span class="note" style="font-weight:600">${esc(t)}</span></span>
+      <b style="display:block;font-size:22px;margin-top:4px;font-variant-numeric:tabular-nums">${eur(tot(k))}</b><span class="note">${C[k].length} alumno${C[k].length===1?"":"s"} · ${nr(k)} recibo${nr(k)===1?"":"s"}</span></button>`;
+  const lista=L.length?L.map(x=>cbFila(x.id,x.a,x.rs,"",sel!=="beca")).join(""):`<p class="note">No hay nadie en este apartado.</p>`;
+  const sinR=sel==="reclamar"?L.filter(x=>!x.rec).length:0;
+  return `<h3 class="sec" style="margin-top:18px">Total pendiente de cobro</h3>
+    <div class="panel"><div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><b style="font-size:30px;font-variant-numeric:tabular-nums">${eur(T)}</b><span class="note">${NR} recibo${NR===1?"":"s"} de ${NA} alumno${NA===1?"":"s"} · desde ${esc(nombreMes(ATR_DESDE()+"-01"))} · todas las categorías</span></div>${barra}
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">${CB_CATS.map(ficha).join("")}</div></div>
+    <h3 class="sec">${esc(cat[1])} <span class="note" style="font-weight:400">· ${L.length} alumno${L.length===1?"":"s"} · ${eur(tot(sel))}${sinR?` · ${sinR} sin reclamar`:""}</span></h3>
+    <p class="note" style="margin-top:0">${esc(cat[2])}.${sel!=="beca"?" «WhatsApp» abre el chat de la familia con el mensaje escrito (los recibos y el Bizum).":" Se cobran en Caja con la forma «Beca» cuando llegue."}</p>
+    <div class="panel">${lista}</div>`}
+document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-cbcat]");if(!t)return;e.preventDefault();S.cbCat=t.dataset.cbcat;render()});
 document.addEventListener("input",e=>{if(e.target&&e.target.id==="cb-q"){S.cbQ=e.target.value;const el=document.getElementById("cb-res");if(el)el.innerHTML=vCobrosRes()}});
 async function cbMarcar(id){const a=S.alumnos.get(id);if(!a)return;const waRec={...(a.waRec||{}),reclamo:nowISO()};if(await save(id,{waRec})){a.waRec=waRec;render()}}
 document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-cb]");if(!t)return;e.preventDefault();const id=t.dataset.id,a=S.alumnos.get(id);if(!a)return;

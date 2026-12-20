@@ -396,8 +396,12 @@ function vCobros(){if(!cajaVer())return `<div class="empty">Solo dirección y mo
   <label class="f" style="max-width:460px">Buscar alumno<input type="search" id="cb-q" value="${esc(S.cbQ||"")}" placeholder="Nombre o apellidos (deja vacío para ver los de hoy)" autocomplete="off"></label>
   <div id="cb-res" style="margin-top:10px">${vCobrosRes()}</div>
   <h3 class="sec">Para reclamar: 2 o más recibos pendientes <span class="note" style="font-weight:400">· ${R.length} alumno${R.length===1?"":"s"}${sin?` · ${sin} sin reclamar`:""}</span></h3>
-  <p class="note" style="margin-top:0">«WhatsApp» abre el chat de la familia con el mensaje escrito (los recibos y el Bizum). Los que esperan beca no salen.</p>
+  <p class="note" style="margin-top:0">«WhatsApp» abre el chat de la familia con el mensaje escrito (los recibos y el Bizum). Debajo: los que deben un solo recibo atrasado y los que esperan beca.</p>
   <div class="panel">${R.length?R.map(x=>cbFila(x.id,x.a,x.rs,"",true)).join(""):`<p class="note">Nadie tiene 2 o más recibos pendientes.</p>`}</div>
+  ${(()=>{/* 20/12/2026 (titular): faltaban los que deben UN solo recibo de un mes ya pasado (atrasados, pero no salían para reclamar) */
+    const mesHoy=todayISO().slice(0,7),U=sortedAlumnos().filter(([,a])=>!(typeof esperaBeca==="function"&&esperaBeca(a))).map(([id,a])=>({id,a,rs:cbPend(a,id)})).filter(x=>x.rs.length===1&&String(x.rs[0].emitido||"").slice(0,7)<mesHoy);
+    return U.length?`<details style="margin-top:14px"${S.cbUnoOpen?" open":""} ontoggle="S.cbUnoOpen=this.open"><summary><h3 class="sec" style="display:inline">Un recibo atrasado</h3> <span class="note">· ${U.length} alumno${U.length===1?"":"s"} · ${eur(r2(U.reduce((s,x)=>s+cbTot(x.rs),0)))} · de meses anteriores</span></summary>
+      <p class="note">Deben un solo recibo, de un mes ya pasado. Los del mes en curso no salen aquí: aún están a tiempo.</p><div class="panel">${U.map(x=>cbFila(x.id,x.a,x.rs,"",true)).join("")}</div></details>`:""})()}
   ${(()=>{const B=typeof esperaBeca==="function"?sortedAlumnos().filter(([,a])=>esperaBeca(a)).map(([id,a])=>({id,a,rs:cbPend(a,id)})).filter(x=>x.rs.length):[];
     return B.length?`<details style="margin-top:14px"${S.cbBecaOpen?" open":""} ontoggle="S.cbBecaOpen=this.open"><summary><h3 class="sec" style="display:inline">Esperando beca</h3> <span class="note">· ${B.length} alumno${B.length===1?"":"s"} · ${eur(r2(B.reduce((s,x)=>s+cbTot(x.rs),0)))} · no se reclaman</span></summary>
       <p class="note">Sus recibos se cobran cuando llegue la beca (en Caja, forma «Beca»).</p><div class="panel">${B.map(x=>cbFila(x.id,x.a,x.rs,"",false)).join("")}</div></details>`:""})()}`}

@@ -400,7 +400,7 @@ details.fh{display:block}details.fh summary{cursor:pointer}
 </main>
 <div id="layer"></div>
 <script>window.__fbListo=new Promise(r=>{window.__fbResolver=r});window.__preListo=new Promise(r=>{window.__preResolver=r})</script>
-<script type="module" src="fb.js?v=22dic-v308"></script>
+<script type="module" src="fb.js?v=22dic-v309"></script>
 <script>
 const DIAS=["Lunes","Martes","Miércoles","Jueves","Viernes"];
 const HORAS=["10-11","11-12","3-4","4-5","5-6","6-7","7-8","8-9","9-10"];
@@ -1312,7 +1312,7 @@ function idPorNombre(n){n=n.replace(/\s+/g," ").trim().toUpperCase();for(const [
 
 
 /* ---------- vistas ---------- */
-const APP_VER="22dic-v308";
+const APP_VER="22dic-v309";
 /* Desplegables (<details>): la app vuelve a dibujar la pantalla cada vez que llegan datos, y se cerraban solos. Se recuerda lo que
    la usuaria abre o cierra (por el texto del título, sin números) y se respeta al volver a dibujar (08/11/2026). */
 const DET={};const detKey=d=>{const sm=d.querySelector("summary");return sm?sm.textContent.replace(/[\d.,€]+/g,"").replace(/\s+/g," ").trim().slice(0,60):""};
@@ -3735,7 +3735,7 @@ function resCelda(d,h){if(S.role!=="dir")return "";preEscuchar();
     .map(r=>`<div class="nm resv" title="Reservado por una preinscripción hasta el ${preHasta(r.hasta)}">${r.c.ini?`<span class="hr">${esc(r.c.ini)}</span>`:""}Reservado · ${esc(titulo(r.nombre))}${!S.profe?` <small>(${esc(r.c.profe)})</small>`:""}</div>`).join("")}
 function preEscuchar(){if(PR.sub||!S.db||S.role!=="dir"||S.pv)return;if(!PR.yo)PR.yo=preTok();
   PR.sub=S.db.collection("preins").onSnapshot(s=>{PR.docs=s.docs.map(d=>({id:d.id,...d.data()}));PR.err=false;PR.ver++;SESC.al=null;
-    if(S.view==="alumnos"||S.view==="semana")refrescar();preAuto()},()=>{PR.err=true;if(S.view==="alumnos")refrescar()})}
+    if(S.view==="alumnos"||S.view==="semana"||S.view==="pendientes")refrescar();preAuto()},()=>{PR.err=true;if(S.view==="alumnos")refrescar()})}
 /* Dirección: abrir el formulario (mismo paso 0 que la tablet, con nombre, teléfono, curso e inicio) */
 function preNueva(){S.ins={...insNuevo(),modo:"pre",d:{pinicio:sumaDias(todayISO(),1)}};S.preEd=true;render();scrollTo(0,0)}
 const preCursosSel=d=>[...new Set([d.pcurso,d.pcurso2,d.pcurso3].filter(Boolean))];
@@ -5158,8 +5158,9 @@ document.addEventListener("click",async e=>{
   else if(act==="preanular"&&preCen()){if(confirm("¿Anular esta preinscripción? El enlace dejará de funcionar.")){try{await S.db.doc("preins/"+t.dataset.id).update({estado:"anulada",anulada:nowISO()});render();toast("Preinscripción anulada")}catch(_){toast("No se ha podido anular")}}}
   else if(act==="prealta"&&preDir()){t.disabled=true;await preAlta(t.dataset.id);t.disabled=false}
   else if(act==="prerenovar"&&preCen()){t.disabled=true;await preRenovar(t.dataset.id);t.disabled=false}
-  else if(act==="preargos"&&preDir()){try{await S.db.doc("preins/"+t.dataset.id).update({argos:nowISO()});toast("Apuntado")}catch(_){toast("No se ha podido guardar")}}
-  else if(act==="previsto"&&preDir()){try{await S.db.doc("preins/"+t.dataset.id).update({visto:nowISO()})}catch(_){toast("No se ha podido guardar")}}
+  /* 22/12/2026: «Visto» y «Recibo hecho en Argos» no hacían nada visible desde Pendientes (la lista no se refrescaba ahí) */
+  else if(act==="preargos"&&preDir()){t.disabled=true;try{const w=nowISO();await S.db.doc("preins/"+t.dataset.id).update({argos:w});const p=PR.docs.find(x=>x.id===t.dataset.id);if(p)p.argos=w;PR.ver++;render();toast("Apuntado: recibo hecho en Argos")}catch(_){t.disabled=false;toast("No se ha podido guardar")}}
+  else if(act==="previsto"&&preDir()){t.disabled=true;try{const w=nowISO();await S.db.doc("preins/"+t.dataset.id).update({visto:w});const p=PR.docs.find(x=>x.id===t.dataset.id);if(p)p.visto=w;PR.ver++;render();toast("Hecho: deja de salir en la lista")}catch(_){t.disabled=false;toast("No se ha podido guardar")}}
   else if(act==="prebizum"&&S.screen==="pre"){t.disabled=true;await preBizumHecho()}
   else if(act==="prebizumnum"&&S.screen==="pre"){try{await navigator.clipboard.writeText(BIZUM_NUM);toast("Número copiado: "+BIZUM_TXT)}catch(_){prompt("Número de Bizum:",BIZUM_NUM)}}
   else if(act==="precopia"&&S.ins&&S.ins.modo==="pub"){await preDescargarCopia()}
@@ -5747,7 +5748,7 @@ function onLink(){
   if(S.esDir)arrancarDireccion(db);else arrancarCuenta(db,user);
 })();
 </script>
-<script src="gestion.js?v=22dic-v308"></script>
+<script src="gestion.js?v=22dic-v309"></script>
 
 
 </body></html>

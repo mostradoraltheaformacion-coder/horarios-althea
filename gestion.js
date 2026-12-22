@@ -4363,11 +4363,13 @@ function pdEncItems(){const L=[];try{gbEscuchar();cajaEscuchar()}catch(_){}try{i
   const pu=pdTry(()=>PR.docs.filter(preUrgente).length,0);if(pu)L.push([`${pu} preinscripci${pu===1?"ón":"ones"} sin confirmar que caduca${pu===1?"":"n"} pronto`,"La familia aún no ha completado ni firmado: mándales un «Recordatorio» desde Alumnos → Preinscripciones.","alumnos"]);
   const pr=pdTry(()=>PR.docs.filter(p=>p.estado==="enviada"&&preCaducada(p)).length,0);if(pr)L.push([`${pr} preinscripci${pr===1?"ón caducada":"ones caducadas"}`,"La familia no la completó en 48 h: vuelve a reservarla o anúlala.","alumnos"]);
   return L}
-function pdContarEnc(){waEntEscuchar();return pdEncItems().length+(typeof WE!=="undefined"?WE.docs.length:0)}
-function vPendEnc(){waEntEscuchar();const L=pdEncItems(),nada=!L.length&&!WE.docs.length;
-  return `<div class="bar"><h2>Pendientes</h2><span class="legend note">${nada?"":`${L.length+WE.docs.length} cosa${L.length+WE.docs.length===1?"":"s"} por hacer`}</span></div>
+/* 22/12/2026 (titular): la encargada también ve «altas nuevas para pasar a Argos», «sin recibo del mes», las preinscripciones y las clases sueltas por enviar */
+function pdPanelesEnc(){const out=[];for(const f of [()=>vPreLista(),()=>vMensajesDir(),()=>vAltasArgos(),()=>vSinRecibo(),()=>vNoCuadran(todayISO().slice(0,7)),()=>vExtrasDir(),()=>typeof vHxEnviar==="function"?vHxEnviar():""]){const h=pdTry(f,"");if(h&&/class="aviso (pend|no)\b/.test(h))out.push(h)}return out}
+function pdContarEnc(){waEntEscuchar();return pdEncItems().length+pdTry(()=>pdPanelesEnc().length,0)+(typeof WE!=="undefined"?WE.docs.length:0)}
+function vPendEnc(){waEntEscuchar();const L=pdEncItems(),P=pdPanelesEnc(),nada=!L.length&&!WE.docs.length&&!P.length;
+  return `<div class="bar"><h2>Pendientes</h2><span class="legend note">${nada?"":`${L.length+P.length+WE.docs.length} cosa${L.length+P.length+WE.docs.length===1?"":"s"} por hacer`}</span></div>
   ${nada?`<div class="panel"><div class="empty">✓ Todo al día.</div></div>`:""}${vWaEntrantes()}
-  ${L.length?`<div class="panel" style="padding:0;overflow:hidden">${L.map(([tit,txt,v])=>`<div class="row" style="flex-wrap:wrap;gap:8px;padding:10px 12px;border-top:1px solid var(--line);align-items:center"><span class="grow" style="min-width:220px"><b>${esc(tit)}</b><br><span class="note">${esc(txt)}</span></span><button class="btn small primary" data-pd="${v}">Ir</button></div>`).join("")}</div>`:""}`}
+  ${L.length?`<div class="panel" style="padding:0;overflow:hidden">${L.map(([tit,txt,v])=>`<div class="row" style="flex-wrap:wrap;gap:8px;padding:10px 12px;border-top:1px solid var(--line);align-items:center"><span class="grow" style="min-width:220px"><b>${esc(tit)}</b><br><span class="note">${esc(txt)}</span></span><button class="btn small primary" data-pd="${v}">Ir</button></div>`).join("")}</div>`:""}${P.length?`<h3 style="margin:14px 0 6px">Alumnos, altas y recibos</h3>${P.join("")}`:""}`}
 function vPendientes(){if(typeof esEnc==="function"&&esEnc())return vPendEnc();if(S.role!=="dir"||esMos())return `<div class="empty">Solo dirección.</div>`;
   waEntEscuchar();
   const T=pdTarjetas(),P=pdPaneles();PD.cache=T.filter(x=>!x.info).length+P.length+WE.docs.length;PD.t=Date.now();

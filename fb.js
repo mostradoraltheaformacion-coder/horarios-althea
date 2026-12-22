@@ -96,7 +96,7 @@ const centro=()=>CU.rol==="dir"||CU.rol==="mos";
 /* ---------- alumnos: alumnos/<id> + privado/<id> ----------
    En alumnos/<id> va solo lo que pueden ver sus profesoras; además, dirección calcula ahí profes (qué profesoras
    le dan clase, para las reglas) y _d (nivel, recibos pendientes y horas estimadas de sesión). Todo lo demás, en privado. */
-const CORE=new Set(["nombre","clases","clasesHist","telRel","pagador","faltas","asist","token","trasHechos","foto","telefonos","bloqueado","actualizado","puntuales","confOk","extras","waRec"]);
+const CORE=new Set(["nombre","clases","clasesHist","telRel","pagador","faltas","asist","token","trasHechos","foto","telefonos","bloqueado","actualizado","puntuales","confOk","extras","waRec","resAnul"]);/* 22/12/2026: resAnul = cambios de profesoras anulados por dirección (lo ven también las profesoras) */
 const AL={core:new Map(),priv:new Map(),okC:false,okP:false,subs:0};
 const KV={claves:new Map(),cuentas:new Map(),okK:false,okQ:false,altas:null};
 function partir(d){const c={},p={};for(const [k,v] of Object.entries(d||{})){if(k==="profes"||k==="_d")continue;(CORE.has(k)?c:p)[k]=v}return [c,p]}

@@ -357,7 +357,7 @@ const deDia=(dia,tipo)=>GC.docs.filter(d=>d.dia===dia&&(!tipo||d.tipo===tipo)).s
 const cobrosDia=dia=>{const an=anulados();return deDia(dia,"cobro").map(d=>({...d,anulado:an.has(d.id)})).reverse()};
 const cobradosPrueba=()=>{const an=anulados(),s=new Set();for(const d of GC.docs)if(d.tipo==="cobro"&&!an.has(d.id))for(const r of d.recibos||[])s.add(d.alumno+"|"+r.id);return s};
 const pendientesDe=(a,id)=>{const cp=cajaPrueba()?cobradosPrueba():null;
-  return (a.recibos||[]).filter(r=>r&&r.estado!=="pagado"&&r.importe!=null&&!(cp&&cp.has(id+"|"+r.id))).sort((x,y)=>String(x.emitido).localeCompare(String(y.emitido)))};
+  return (a.recibos||[]).filter(r=>r&&r.estado!=="pagado"&&r.importe!=null&&!(cp&&cp.has(id+"|"+r.id))&&!(typeof esIncob==="function"&&esIncob(a,r))).sort((x,y)=>String(x.emitido).localeCompare(String(y.emitido)))};
 /* 23/11/2026 (titular): pestaña «Cobros pendientes» para el mostrador (y dirección).
    - Por defecto, los alumnos que vienen hoy y tienen recibos pendientes, ordenados por hora.
    - Buscador: cualquier alumno (también de baja) con sus recibos pendientes.
@@ -392,7 +392,7 @@ function cbFila(id,a,rs,extra,conWa){cnEscuchar();const tel=(contactosAl(a)[0]||
       ${rec?`<br><span class="note">Reclamado por WhatsApp el ${fmtFecha(String(rec).slice(0,10))}</span>`:""}${cnHtml(id)}</span>
     ${rs.length?`<b style="font-variant-numeric:tabular-nums;min-width:70px;text-align:right">${eur(cbTot(rs))}</b>
       <span style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn small primary" data-cb="cobrar" data-id="${esc(id)}">Cobrar</button>
-      ${conWa&&!beca?(tel?`<button class="btn small" data-cb="wa" data-id="${esc(id)}">WhatsApp</button>`:`<span class="note">sin teléfono</span>`)+`<button class="btn small" data-cb="ok" data-id="${esc(id)}" title="Ya se ha reclamado de otra forma">${rec?"Reclamado otra vez":"Ya reclamado"}</button>`:""}<button class="btn small" data-cnadd="${esc(id)}" title="Apuntar algo sobre este cobro (solo lo ve el centro)">📝 Nota</button>${!beca&&S.role==="dir"&&!esMos()?`<button class="btn small" data-act="becasi" data-id="${esc(id)}" title="No reclamarle: está esperando una beca. Todos sus recibos pendientes esperan la beca">Espera beca</button>`:""}</span>`:""}</div>`}
+      ${conWa&&!beca?(tel?`<button class="btn small" data-cb="wa" data-id="${esc(id)}">WhatsApp</button>`:`<span class="note">sin teléfono</span>`)+`<button class="btn small" data-cb="ok" data-id="${esc(id)}" title="Ya se ha reclamado de otra forma">${rec?"Reclamado otra vez":"Ya reclamado"}</button>`:""}<button class="btn small" data-cnadd="${esc(id)}" title="Apuntar algo sobre este cobro (solo lo ve el centro)">📝 Nota</button>${a.baja&&S.role==="dir"&&(!esMos()||esEnc())&&!S.ro?`<button class="btn small" data-incob="${esc(id)}" style="color:var(--bad)" title="Ya no se va a cobrar: deja de salir aquí, pero queda en su ficha como deuda y avisa si vuelve">Dar por incobrable</button>`:""}${!beca&&S.role==="dir"&&!esMos()?`<button class="btn small" data-act="becasi" data-id="${esc(id)}" title="No reclamarle: está esperando una beca. Todos sus recibos pendientes esperan la beca">Espera beca</button>`:""}</span>`:""}</div>`}
 function vCobrosRes(){const q=nzS(S.cbQ);
   if(q.length>=2){const l=sortedAlumnos().filter(([,x])=>nzS(x.nombre).includes(q)).slice(0,25);
     if(!l.length)return `<div class="panel"><p class="note">No hay ningún alumno con ese nombre.</p></div>`;
@@ -432,9 +432,20 @@ function vCbResumen(){const C=cbCategorias(),tot=k=>r2(C[k].reduce((s,x)=>s+cbTo
   return `<h3 class="sec" style="margin-top:18px">Total pendiente de cobro</h3>
     <div class="panel"><div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><b style="font-size:30px;font-variant-numeric:tabular-nums">${eur(T)}</b><span class="note">${NR} recibo${NR===1?"":"s"} de ${NA} alumno${NA===1?"":"s"} · desde ${esc(nombreMes(ATR_DESDE()+"-01"))} · todas las categorías</span></div>${barra}
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">${CB_CATS.map(ficha).join("")}</div></div>
+    ${(()=>{const D=sortedAlumnos().filter(([,a])=>a.deuda&&(a.deuda.l||[]).length);return D.length?`<p class="note" style="margin:6px 0 0">Además, <b>${eur(r2(D.reduce((x,[,a])=>x+deudaTot(a),0)))}</b> dados por incobrables (${D.length} alumno${D.length===1?"":"s"}: ${D.map(([,a])=>esc(titulo(a.nombre))).join(", ")}). No suman en el total; quedan como deuda en su ficha.</p>`:""})()}
     <h3 class="sec">${esc(cat[1])} <span class="note" style="font-weight:400">· ${L.length} alumno${L.length===1?"":"s"} · ${eur(tot(sel))}${sinR?` · ${sinR} sin reclamar`:""}</span></h3>
     <p class="note" style="margin-top:0">${esc(cat[2])}.${sel!=="beca"?" «WhatsApp» abre el chat de la familia con el mensaje escrito (los recibos y el Bizum).":" Se cobran en Caja con la forma «Beca» cuando llegue."}</p>
     <div class="panel">${lista}</div>`}
+/* 22/12/2026 (titular): dar por incobrables los recibos de un alumno de baja (queda como deuda en su ficha) y deshacerlo */
+document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.closest("[data-incob],[data-act='deudapagada']");if(!t||S.role!=="dir"||(esMos()&&!esEnc())||S.ro)return;e.preventDefault();
+  const id=t.dataset.incob||t.dataset.id,a=S.alumnos.get(id);if(!a)return;
+  if(t.dataset.incob){const rs=cbPend(a,id);if(!rs.length)return;const tot=r2(rs.reduce((x,r)=>x+(+r.importe||0),0));
+    const nota=prompt(`Dar por incobrables los recibos de ${titulo(a.nombre)}: ${rs.map(r=>(r.concepto||r.numero)+" "+eur(+r.importe||0)).join(", ")} (total ${eur(tot)}).\n\nDejarán de salir en pendientes, pero quedará en su ficha como deuda y, si vuelve a apuntarse, saldrá el aviso.\nAcuérdate de anularlos también en Argos.\n\nMotivo (opcional), p. ej. «reclamado 3 veces por WhatsApp, no contesta»:`,"");
+    if(nota===null)return;const prev=(a.deuda&&a.deuda.l)||[];
+    const deuda={l:[...prev,...rs.map(r=>({numero:r.numero||"",id:r.id||"",importe:+r.importe||0,concepto:r.concepto||"",emitido:r.emitido||""}))],t:nowISO(),por:quienSoy(),nota:String(nota||"").trim().slice(0,300)||((a.deuda&&a.deuda.nota)||"")};
+    if(await save(id,{deuda})){a.deuda=deuda;render();toast(`Recibos de ${titulo(a.nombre)} dados por incobrables (${eur(tot)}). Quedan en su ficha como deuda.`)}return}
+  if(!confirm(`¿Volver a contar como pendientes los recibos de ${titulo(a.nombre)} (${eur(deudaTot(a))})?\n\nSaldrán otra vez en Cobros pendientes para cobrarlos.`))return;
+  if(await save(id,{deuda:null})){a.deuda=null;render();toast("Vuelven a estar pendientes de cobro")}});
 document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-cbcat]");if(!t)return;e.preventDefault();S.cbCat=t.dataset.cbcat;render()});
 document.addEventListener("input",e=>{if(e.target&&e.target.id==="cb-q"){S.cbQ=e.target.value;const el=document.getElementById("cb-res");if(el)el.innerHTML=vCobrosRes()}});
 async function cbMarcar(id){const a=S.alumnos.get(id);if(!a)return;const waRec={...(a.waRec||{}),reclamo:nowISO()};if(await save(id,{waRec})){a.waRec=waRec;render()}}
@@ -2966,6 +2977,7 @@ function ingresosProfes(mes){const o={};let alId="";const add=(p,k,v)=>{const x=
     for(const c of a.clases||[]){if(!c.profe)continue;pT[c.profe]=(pT[c.profe]||0)+1;const d=FLEX.has(c.profe)?pF:pR;d[c.profe]=(d[c.profe]||0)+1}
     const mats=(a.matriculas||[]).filter(m=>m&&m.cuota!=null&&+m.cuota>0),tM=mats.reduce((s,m)=>s+(+m.cuota),0),lM=mats.filter(m=>esLogo(m.curso)).reduce((s,m)=>s+(+m.cuota),0);
     for(const r of a.recibos||[]){if(!r||r.importe==null||r.estado==="anulado")continue;const ms=mesesDeRecibo(a,r);if(!ms.includes(mes))continue;
+      if(r.estado!=="pagado"&&typeof esIncob==="function"&&esIncob(a,r))continue;/* incobrable: ya no se espera cobrarlo */
       const v=(+r.importe||0)/ms.length,k=r.estado==="pagado"?"cob":esperaBeca(a)?"beca":"pend",p1=profeDeRecibo(a,r);
       /* 01/12/2026: un recibo HX con varias horas extra (de varias profesoras): cada línea a la profesora de su hora */
       if(Array.isArray(r.lineas)&&r.lineas.length>1&&r.lineas.some(x=>x&&x.extra)){let resto=v;
@@ -4298,7 +4310,10 @@ function pdTarjetas(){gbEscuchar();const hoy=todayISO(),hoyM=hoy.slice(0,7),L=[]
     for(const m of ms)for(const p of FICH_PROFES()){const x=horasExtraProfe(p,m);if(x.sinRec){n+=x.sinRec;q.push(p)}}
     if(n)add("rec",`${n} hora${n===1?"":"s"} extra de profesoras sin recibo`,`${[...new Set(q)].join(", ")}. Hazles el recibo o márcalas como cobradas en Argos.`,{v:"fichajes"})});
   /* Recibos atrasados y conflictos (datos de la app) */
-  pdTry(()=>{const s=new Set();for(const [id,a] of sortedAlumnos())if((a.recibos||[]).some(r=>atrasado(r))&&!esperaBeca(a))s.add(id);
+  /* 22/12/2026: alumno con deuda (recibos incobrables) que vuelve a tener clases */
+  pdTry(()=>{const l=sortedAlumnos().filter(([,a])=>a.deuda&&(a.deuda.l||[]).length&&!a.baja&&(a.clases||[]).length);
+    if(l.length)add0("rec",`${l.length} alumno${l.length===1?"":"s"} con deuda anterior ha${l.length===1?"":"n"} vuelto`,`${l.map(([,a])=>titulo(a.nombre)+" ("+eur(deudaTot(a))+")").join(", ")}. Dejaron recibos sin pagar cuando se dieron de baja: habla con la familia.`,{v:"alumnos"})});
+  pdTry(()=>{const s=new Set();for(const [id,a] of sortedAlumnos())if((a.recibos||[]).some(r=>atrasado(r)&&!esIncob(a,r))&&!esperaBeca(a))s.add(id);
     if(s.size)add("rec",`${s.size} alumno${s.size===1?"":"s"} con recibos atrasados`,"Recibos de meses anteriores sin pagar. Desde la lista puedes avisarles por WhatsApp.",{v:"atrasados"})});
   pdTry(()=>{const n=typeof bajaArgosLista==="function"?bajaArgosLista().length:0;if(n)add("rec",`${n} alumno${n===1?"":"s"} de baja en Argos ${n===1?"sigue":"siguen"} de alta en la app`,"Sin clases en la app ni curso en Argos. Si ya no vienen, dales de baja en Cobros → Cuadre Argos.",{v:"argos"})});
   pdTry(()=>{const n=misConflictos().length;if(n)add("rec",`${n} conflicto${n===1?"":"s"} de horario`,"Clases que se pisan o profesoras con dos cosas a la vez.",{v:"conflictos"})});

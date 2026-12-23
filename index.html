@@ -400,7 +400,7 @@ details.fh{display:block}details.fh summary{cursor:pointer}
 </main>
 <div id="layer"></div>
 <script>window.__fbListo=new Promise(r=>{window.__fbResolver=r});window.__preListo=new Promise(r=>{window.__preResolver=r})</script>
-<script type="module" src="fb.js?v=23dic-v314"></script>
+<script type="module" src="fb.js?v=23dic-v315"></script>
 <script>
 const DIAS=["Lunes","Martes","Miércoles","Jueves","Viernes"];
 const HORAS=["10-11","11-12","3-4","4-5","5-6","6-7","7-8","8-9","9-10"];
@@ -1313,7 +1313,7 @@ function idPorNombre(n){n=n.replace(/\s+/g," ").trim().toUpperCase();for(const [
 
 
 /* ---------- vistas ---------- */
-const APP_VER="23dic-v314";
+const APP_VER="23dic-v315";
 /* Desplegables (<details>): la app vuelve a dibujar la pantalla cada vez que llegan datos, y se cerraban solos. Se recuerda lo que
    la usuaria abre o cierra (por el texto del título, sin números) y se respeta al volver a dibujar (08/11/2026). */
 const DET={};const detKey=d=>{const sm=d.querySelector("summary");return sm?sm.textContent.replace(/[\d.,€]+/g,"").replace(/\s+/g," ").trim().slice(0,60):""};
@@ -1545,7 +1545,9 @@ function bloqueo(a){
    Lo que no se pase a la mañana sale como «Vacaciones» (sin clase, no es falta). «No viene» / «Ya anticipó» = sin recuperación.
    Periodos en publico/vacaciones = {l:[{id,nombre,desde,hasta}]} (los lee todo el mundo; los cambia dirección).
    ============================================================================================ */
-const VAC_INI=570,VAC_FIN=810;/* 09:30–13:30 */
+const VAC_INI=570,VAC_FIN=810;
+/* las profesoras entran con S.ro=true (no tocan fichas), pero el Plan de vacaciones es suyo */
+const vacRO=()=>!(S.role==="dir"||(S.role==="profe"&&S.myProfe))||!!S.pv;/* 09:30–13:30 */
 const VAC_DEF=[{id:"nav2627",nombre:"Navidad 2026-27",desde:"2026-12-23",hasta:"2027-01-11"}];
 const VAC={l:null,sub:null,per:"",profe:"",abierto:""};
 function vacEscuchar(){if(VAC.sub||!S.db)return;try{VAC.sub=S.db.doc("publico/vacaciones").onSnapshot(d=>{VAC.l=d.exists&&Array.isArray(d.data().l)?d.data().l:null;if(S.view==="vacaciones"||S.view==="semana")render()},()=>{})}catch(_){}}
@@ -1619,14 +1621,14 @@ function vVacaciones(){vacEscuchar();const P=vacPer();if(!P)return `<div class="
   const n={pend:0,asig:0,no:0,tarde:0};for(const x of L)for(const o of x.oc)n[o.est==="pend"?"pend":o.est==="asig"?"asig":o.est==="tarde"||o.est==="dada"?"tarde":"no"]++;
   const al=x=>{const pend=x.oc.filter(o=>o.est==="pend"),cls=[...new Map(x.oc.map(o=>[o.c.hora,o])).values()];
     const est=pend.length?`<span class="pill" style="background:#fdecea;color:var(--bad)">${pend.length} sin asignar</span>`:`<span class="pill" style="background:#e6f4ea;color:#1a7f37">✓ hecho</span>`;
-    const filas=x.oc.map(o=>`<span class="note" style="display:inline-block;margin:2px 8px 2px 0">${esc(fCorta(o.f))} ${hm(o.ini)} → ${o.est==="pend"?`<b style="color:var(--bad)">sin asignar</b>${S.ro?"":` <a href="#" data-vactar="${esc(x.id)}" data-f="${esc(o.f)}" data-hora="${esc(o.c.hora)}" title="Ese día viene por la tarde, como siempre" style="font-size:12px">por la tarde</a>`}`:o.est==="dada"?`por la tarde`:o.est==="tarde"?`<b>por la tarde</b>`:o.est==="asig"?`<b>${esc(fCorta(o.mv.a.fecha))} ${esc(o.mv.a.ini||"")}</b>`:`<b>${o.est==="antic"?"ya anticipó":"no viene"}</b>`}${o.mv&&!S.ro?` <a href="#" data-vacq="${esc(x.id)}" data-rid="${esc(o.mv.rid)}" title="Quitar" style="color:var(--bad);text-decoration:none">×</a>`:""}</span>`).join("");
-    const asig=pend.length&&!S.ro?cls.filter(o=>pend.some(y=>y.c.hora===o.c.hora)).map(o=>`<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px"><span class="note">Sus ${esc(o.c.dia.toLowerCase())} ${hm(o.ini)} (${o.dur} min) pasan</span>
+    const filas=x.oc.map(o=>`<span class="note" style="display:inline-block;margin:2px 8px 2px 0">${esc(fCorta(o.f))} ${hm(o.ini)} → ${o.est==="pend"?`<b style="color:var(--bad)">sin asignar</b>${vacRO()?"":` <a href="#" data-vactar="${esc(x.id)}" data-f="${esc(o.f)}" data-hora="${esc(o.c.hora)}" title="Ese día viene por la tarde, como siempre" style="font-size:12px">por la tarde</a>`}`:o.est==="dada"?`por la tarde`:o.est==="tarde"?`<b>por la tarde</b>`:o.est==="asig"?`<b>${esc(fCorta(o.mv.a.fecha))} ${esc(o.mv.a.ini||"")}</b>`:`<b>${o.est==="antic"?"ya anticipó":"no viene"}</b>`}${o.mv&&!vacRO()?` <a href="#" data-vacq="${esc(x.id)}" data-rid="${esc(o.mv.rid)}" title="Quitar" style="color:var(--bad);text-decoration:none">×</a>`:""}</span>`).join("");
+    const asig=pend.length&&!vacRO()?cls.filter(o=>pend.some(y=>y.c.hora===o.c.hora)).map(o=>`<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px"><span class="note">Sus ${esc(o.c.dia.toLowerCase())} ${hm(o.ini)} (${o.dur} min) pasan</span>
         ${(()=>{const pf=pend.filter(y=>y.c.hora===o.c.hora);return pf.length>1?`<span class="note">desde el</span><select data-vacdesde="${esc(x.id)}|${esc(o.c.hora)}">${pf.map(y=>`<option value="${esc(y.f)}">${esc(fCorta(y.f))}</option>`).join("")}</select><span class="note">a:</span>`:""})()}
         <select data-vacdia="${esc(x.id)}|${esc(o.c.hora)}">${dias.map(d=>`<option ${d===o.c.dia?"selected":""}>${d}</option>`).join("")}</select>
         <select data-vacini="${esc(x.id)}|${esc(o.c.hora)}">${vacHoras(o.dur).map(t=>`<option value="${t}" ${t===600?"selected":""}>${hm(t)}</option>`).join("")}</select>
         <button class="btn small primary" data-vacasig="${esc(x.id)}" data-hora="${esc(o.c.hora)}">Asignar todas</button></div>`).join(""):"";
     return `<div class="row" style="display:block;padding:10px 0;border-top:1px solid var(--line)"><div class="row" style="gap:8px;flex-wrap:wrap"><b class="grow">${esc(titulo(x.a.nombre))}</b>${est}
-      ${pend.length&&!S.ro?`<button class="btn small" data-vacno="${esc(x.id)}">No viene</button><button class="btn small" data-vacant="${esc(x.id)}">Ya anticipó</button>`:""}${!pend.length&&n&&x.oc.some(o=>o.est==="asig")&&!S.ro?`<button class="btn small" data-vacwa="${esc(x.id)}">Avisar por WhatsApp</button>`:""}</div>
+      ${pend.length&&!vacRO()?`<button class="btn small" data-vacno="${esc(x.id)}">No viene</button><button class="btn small" data-vacant="${esc(x.id)}">Ya anticipó</button>`:""}${!pend.length&&n&&x.oc.some(o=>o.est==="asig")&&!vacRO()?`<button class="btn small" data-vacwa="${esc(x.id)}">Avisar por WhatsApp</button>`:""}</div>
       <div style="margin-top:4px">${filas}</div>${asig}</div>`};
   /* mañanas: quién viene cada día */
   const res=resAceptadas(p),dia=new Map(fs.map(f=>[f,[]]));
@@ -1645,7 +1647,7 @@ document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.c
   if(t.dataset.vacabrir){S.view="vacaciones";render();scrollTo(0,0);return}
   if(t.dataset.vacper){VAC.per=t.dataset.vacper;render();return}
   if(t.dataset.vacprofe){VAC.profe=t.dataset.vacprofe;render();return}
-  const p=VAC.profe;if(S.ro)return;
+  const p=VAC.profe;if(vacRO())return;
   if(t.dataset.vactar){await vacTarde(t.dataset.vactar,p,t.dataset.f,t.dataset.hora);return}
   if(t.dataset.vacasig){const id=t.dataset.vacasig,h=t.dataset.hora,k=id+"|"+h;const desde=(document.querySelector(`[data-vacdesde="${CSS.escape(k)}"]`)||{}).value||"";const dia=(document.querySelector(`[data-vacdia="${CSS.escape(k)}"]`)||{}).value,ini=+((document.querySelector(`[data-vacini="${CSS.escape(k)}"]`)||{}).value);
     t.disabled=true;await vacAsignar(id,p,h,dia,ini,desde);t.disabled=false;return}
@@ -5873,7 +5875,7 @@ function onLink(){
   if(S.esDir)arrancarDireccion(db);else arrancarCuenta(db,user);
 })();
 </script>
-<script src="gestion.js?v=23dic-v314"></script>
+<script src="gestion.js?v=23dic-v315"></script>
 
 
 </body></html>

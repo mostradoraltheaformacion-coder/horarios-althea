@@ -4317,6 +4317,9 @@ function pdTarjetas(){gbEscuchar();const hoy=todayISO(),hoyM=hoy.slice(0,7),L=[]
     if(s.size)add("rec",`${s.size} alumno${s.size===1?"":"s"} con recibos atrasados`,"Recibos de meses anteriores sin pagar. Desde la lista puedes avisarles por WhatsApp.",{v:"atrasados"})});
   pdTry(()=>{const n=typeof bajaArgosLista==="function"?bajaArgosLista().length:0;if(n)add("rec",`${n} alumno${n===1?"":"s"} de baja en Argos ${n===1?"sigue":"siguen"} de alta en la app`,"Sin clases en la app ni curso en Argos. Si ya no vienen, dales de baja en Cobros → Cuadre Argos.",{v:"argos"})});
   pdTry(()=>{const n=misConflictos().length;if(n)add("rec",`${n} conflicto${n===1?"":"s"} de horario`,"Clases que se pisan o profesoras con dos cosas a la vez.",{v:"conflictos"})});
+  /* 23/12/2026: vacaciones escolares: clases de tarde aún sin pasar a la mañana, por profesora */
+  pdTry(()=>{const P=typeof vacActual==="function"&&vacActual();if(!P)return;const l=EQUIPO.map(q=>[q,vacPendientes(P,q)]).filter(x=>x[1]>0);
+    if(l.length)add0("rec",`${P.nombre}: ${l.reduce((x,y)=>x+y[1],0)} clases sin pasar a la mañana`,`${l.map(([q,k])=>q+" "+k).join(" · ")}. Cada profesora las asigna en Semana → «Plan de vacaciones» (9:30–13:30).`,{v:"vacaciones"})});
   /* 16/12/2026: preinscripciones enviadas que la familia no ha completado y caducan en menos de 24 h */
   pdTry(()=>{const l=(PR.docs||[]).filter(preUrgente);if(l.length)add0("rec",`${l.length} preinscripci${l.length===1?"ón":"ones"} sin confirmar que caduca${l.length===1?"":"n"} pronto`,`${l.map(p=>titulo(p.nombre||"")).join(", ")}. La familia aún no ha abierto el enlace ni firmado: mándales un recordatorio (Alumnos → Preinscripciones → «Recordatorio»).`,{v:"alumnos"})});
   /* 16/12/2026: clases excepcionales fuera del horario de la profesora marcadas como HORA EXTRA (para la nómina). Últimos 35 días y próximas. */
@@ -4360,6 +4363,7 @@ document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.c
 function pdEncItems(){const L=[];try{gbEscuchar();cajaEscuchar()}catch(_){}try{if(typeof avEscuchar==="function")avEscuchar()}catch(_){}
   const nd=pdTry(()=>descPend(),0);if(nd)L.push([`${nd} descuadre${nd===1?"":"s"} por revisar`,"Diferencias de caja, tarjeta o cobros sin explicar.","descuadres"]);
   const na=pdTry(()=>avAbiertos().length,0);if(na)L.push([`${na} aviso${na===1?"":"s"} de las profesoras`,"Reducciones, bajas o cambios que avisan las profesoras: compruébalos y ciérralos.","avisos"]);
+  {const P=typeof vacActual==="function"&&vacActual();const k=P?pdTry(()=>EQUIPO.reduce((x,q)=>x+vacPendientes(P,q),0),0):0;if(k)L.push([`${P.nombre}: ${k} clases sin pasar a la mañana`,"Cada profesora las asigna en Semana → «Plan de vacaciones».","vacaciones"])}
   const pu=pdTry(()=>PR.docs.filter(preUrgente).length,0);if(pu)L.push([`${pu} preinscripci${pu===1?"ón":"ones"} sin confirmar que caduca${pu===1?"":"n"} pronto`,"La familia aún no ha completado ni firmado: mándales un «Recordatorio» desde Alumnos → Preinscripciones.","alumnos"]);
   const pr=pdTry(()=>PR.docs.filter(p=>p.estado==="enviada"&&preCaducada(p)).length,0);if(pr)L.push([`${pr} preinscripci${pr===1?"ón caducada":"ones caducadas"}`,"La familia no la completó en 48 h: vuelve a reservarla o anúlala.","alumnos"]);
   return L}

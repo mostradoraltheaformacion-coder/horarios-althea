@@ -1591,6 +1591,19 @@ function enlaceCobroBase(m){
         if(Math.abs(lista.reduce((x,y)=>x+(+y.r.importe||0),0)-m.importe)<0.005&&new Set(lista.map(y=>y.id)).size>1){const ids=[...new Set(lista.map(y=>y.id))];
           res.push({id:ids[0],a:S.alumnos.get(ids[0]),pt:6,rec:lista.map(y=>y.r),pagado,fam:ids.slice(1).map(i=>({id:i,a:S.alumnos.get(i)}))});break}}
       if(res.length)break}}
+  /* 24/12/2026 (titular): «ABONO BIZUM DE MANUELA A. G.» (85 €, 15/09) sin PDF del banco: solo el nombre de la madre y sus iniciales.
+     Argos tiene Ainara (45 €) y Ana (40 €) González Aragón pagadas por Bizum el 16/09. Si ningún nombre encaja, se busca por los recibos
+     YA PAGADOS con esa forma a ±3 días: uno solo por ese importe, o los de unos hermanos (mismos apellidos) que juntos lo suman.
+     Si hay varios, deciden las iniciales del concepto (la madre o el padre lleva uno de los apellidos del alumno). */
+  if(!res.length){const ini=(String(m.concepto||"").match(/\bDE\s+[A-ZÁÉÍÓÚÑ]+\s+((?:[A-Z]\.\s*){1,2})/i)||[])[1];const inis=ini?NORM(ini).replace(/[^A-Z]/g,"").split(""):[];
+    const apes=a=>NORM(a.nombre).split(/[^A-Z]+/).filter(Boolean).slice(-2);
+    const okIni=a=>!inis.length||apes(a).some(w=>w[0]===inis[0]);
+    const pz=[];for(const [id,a] of S.alumnos){if(!a)continue;for(const r of (a.recibos||[]))if(r&&r.importe!=null&&r.estado==="pagado"&&r.pagado&&forma.test(String(r.forma||"").replace(/\s+/g,""))&&(Math.abs(difDias(r.pagado,m.fv))<=3||Math.abs(difDias(r.pagado,m.fo))<=3))pz.push({id,a,r})}
+    let uno=pz.filter(y=>Math.abs(+y.r.importe-m.importe)<0.005);if(uno.length>1)uno=uno.filter(y=>okIni(y.a));
+    const cands=[];if(uno.length===1)cands.push({id:uno[0].id,a:uno[0].a,pt:5,rec:[uno[0].r],pagado:true,porArgos:true});
+    const fam=new Map();for(const y of pz){const k=apes(y.a).join(" ");if(k.split(" ").length<2)continue;if(!fam.has(k))fam.set(k,[]);fam.get(k).push(y)}
+    for(const [,L] of fam){if(new Set(L.map(y=>y.id)).size<2||L.length>8)continue;const sub=sumaExacta(L,m.importe);if(sub&&new Set(sub.map(y=>y.id)).size>1&&okIni(sub[0].a)){const ids=[...new Set(sub.map(y=>y.id))];cands.push({id:ids[0],a:S.alumnos.get(ids[0]),pt:5,rec:sub.map(y=>y.r),pagado:true,porArgos:true,fam:ids.slice(1).map(i=>({id:i,a:S.alumnos.get(i)}))})}}
+    if(cands.length===1)return cands;if(cands.length>1&&cands.length<=4)return cands.map(x=>({...x,pt:4}))}
   res.sort((x,y)=>y.pt-x.pt);
   /* 16/12/2026 (titular): «Clase Ainara y Ana» (85 €): salen las dos hermanas como «puede ser». Si los recibos de las candidatas
      JUNTOS dan el importe (pagados con esa forma cerca de la fecha o, si no, pendientes), es un pago de los hermanos. */

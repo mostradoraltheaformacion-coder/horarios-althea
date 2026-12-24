@@ -1543,9 +1543,9 @@ function preCandidatos(imp,f){const P=typeof PR!=="undefined"&&PR.docs?PR.docs:[
   return P.filter(p=>p&&["alta","completada","procesando","enviada"].includes(p.estado)&&(()=>{const pr=p.primer||(typeof preProrrateo==="function"?preProrrateo(p.importe,p.clases,p.inicio):null);return pr&&Math.abs(+pr.total-imp)<0.005})()&&(!p.bizum||difDias(String(p.bizum).slice(0,10),f)<=4))
     .map(p=>({id:p.alumno&&S.alumnos.has(p.alumno)?p.alumno:"",a:(p.alumno&&S.alumnos.get(p.alumno))||{nombre:p.nombre||""},pt:6,rec:[],pagado:false,pre:p})).slice(0,3)}
 /* 24/12/2026 (titular): si el concepto no dice nada útil («clases de matemáticas») y no coincide ningún nombre: recibos PENDIENTES
-   (de los últimos 95 días) por ese importe exacto, como «¿puede ser?». Nunca se dan por pagados solos: hay que elegirlo. */
+   (de los últimos 200 días, desde septiembre) por ese importe exacto, como «¿puede ser?». Nunca se dan por pagados solos: hay que elegirlo. */
 function candImporte(m){const out=[];for(const [id,a] of S.alumnos){if(!a||a.baja)continue;
-    const rs=(a.recibos||[]).filter(r=>r&&r.estado==="pendiente"&&Math.abs(+r.importe-m.importe)<0.005&&String(r.emitido||"")<=m.fv&&String(r.emitido||"")>=sumaDias(m.fv,-95));
+    const rs=(a.recibos||[]).filter(r=>r&&r.estado==="pendiente"&&Math.abs(+r.importe-m.importe)<0.005&&String(r.emitido||"")<=m.fv&&String(r.emitido||"")>=sumaDias(m.fv,-200));
     if(rs.length)out.push({id,a,pt:2,rec:rs.slice(0,1),pagado:false,porImp:true})}
   return out.length&&out.length<=4?out:[]}
 function enlaceCobro(m){const r=enlaceCobroBase(m);if(r.length||m.enl)return r;if(m._junto)return r;
@@ -1568,7 +1568,12 @@ function enlaceCobroBase(m){
     const pag=rs.filter(r=>r.estado==="pagado"&&r.pagado&&forma.test(String(r.forma||"").replace(/\s+/g,""))&&(difDias(r.pagado,m.fv)<=3||difDias(r.pagado,m.fo)<=3));
     let rec=pag.filter(r=>Math.abs(+r.importe-m.importe)<0.005);
     if(!rec.length&&pag.length>1&&Math.abs(pag.reduce((x,r)=>x+(+r.importe||0),0)-m.importe)<0.005)rec=pag;
-    const mismoImp=rs.filter(r=>Math.abs(+r.importe-m.importe)<0.005&&String(r.emitido||"")<=m.fv).sort((x,y)=>String(y.emitido).localeCompare(String(x.emitido)));
+    /* 24/12/2026 (titular): un Bizum de enero puede pagar diciembre o noviembre. Primero el recibo pendiente del mes que nombra la familia
+       («diciembre», «nov»…); si no nombra ninguno, el pendiente MÁS ANTIGUO (lo que se debe primero); después, los demás */
+    const mesN=(()=>{const t=NORM((m.obs||"")+" "+(m.concepto||""));const MS=["ENE(RO)?","FEB(RERO)?","MARZO","ABR(IL)?","MAYO","JUN(IO)?","JUL(IO)?","AGO(STO)?","SEPT?(IEMBRE)?|SETIEMBRE","OCT(UBRE)?","NOV(IEMBRE)?","DIC(IEMBRE)?"];for(let i=0;i<12;i++)if(new RegExp("\\b("+MS[i]+")(?![A-Z])").test(t))return i+1;return 0})();
+    const delMesN=r=>mesN&&+String(r.mes||r.emitido||"").slice(5,7)===mesN;
+    const mismoImp=rs.filter(r=>Math.abs(+r.importe-m.importe)<0.005&&String(r.emitido||"")<=m.fv).sort((x,y)=>{const px=x.estado==="pendiente",py=y.estado==="pendiente";if(px!==py)return py-px;
+      if(px){const dx=delMesN(x),dy=delMesN(y);if(dx!==dy)return dy-dx;return String(x.emitido).localeCompare(String(y.emitido))}return String(y.emitido).localeCompare(String(x.emitido))});
     const pt=(rec.length?5:0)+coinc.length*2+enObs*2+(coinc.length&&mismoImp.length?2:0);
     if(pt>=4)res.push({id,a,pt,rec:rec.length?rec:mismoImp.slice(0,1),pagado:!!rec.length})}
   /* 03/12/2026 (titular): un Bizum de la madre o el padre que paga a VARIOS HERMANOS («Susana Busati Iglesias» → Adrián y … Zafra Busati,
@@ -1581,7 +1586,7 @@ function enlaceCobroBase(m){
     for(const [id,a] of S.alumnos){if(!a||a.baja)continue;const np=NORM(a.nombre).split(/[^A-Z]+/).filter(Boolean);for(const w of palsF.filter(w=>np.includes(w))){if(!grupos.has(w))grupos.set(w,[]);grupos.get(w).push([id,a])}}
     for(const [w,L] of grupos){if(L.length<2||L.length>4)continue;
       const pag=L.flatMap(([id,a])=>(a.recibos||[]).filter(r=>r&&r.importe!=null&&r.estado==="pagado"&&r.pagado&&forma.test(String(r.forma||"").replace(/\s+/g,""))&&(difDias(r.pagado,m.fv)<=3||difDias(r.pagado,m.fo)<=3)).map(r=>({id,a,r})));
-      const pen=L.flatMap(([id,a])=>(a.recibos||[]).filter(r=>r&&r.importe!=null&&r.estado==="pendiente"&&String(r.emitido||"")<=m.fv&&String(r.emitido||"")>=sumaDias(m.fv,-95)).map(r=>({id,a,r})));
+      const pen=L.flatMap(([id,a])=>(a.recibos||[]).filter(r=>r&&r.importe!=null&&r.estado==="pendiente"&&String(r.emitido||"")<=m.fv&&String(r.emitido||"")>=sumaDias(m.fv,-200)).map(r=>({id,a,r})));
       for(const [lista,pagado] of [[pag,true],[pen,false]]){if(lista.length<2||lista.length>8)continue;
         if(Math.abs(lista.reduce((x,y)=>x+(+y.r.importe||0),0)-m.importe)<0.005&&new Set(lista.map(y=>y.id)).size>1){const ids=[...new Set(lista.map(y=>y.id))];
           res.push({id:ids[0],a:S.alumnos.get(ids[0]),pt:6,rec:lista.map(y=>y.r),pagado,fam:ids.slice(1).map(i=>({id:i,a:S.alumnos.get(i)}))});break}}
@@ -1591,7 +1596,7 @@ function enlaceCobroBase(m){
      JUNTOS dan el importe (pagados con esa forma cerca de la fecha o, si no, pendientes), es un pago de los hermanos. */
   if(res.length>1&&!res[0].pagado){const top=res.filter(r=>r.pt>=4).slice(0,4);
     const pag=top.flatMap(({id,a})=>(a.recibos||[]).filter(r=>r&&r.importe!=null&&r.estado==="pagado"&&r.pagado&&forma.test(String(r.forma||"").replace(/\s+/g,""))&&(difDias(r.pagado,m.fv)<=3||difDias(r.pagado,m.fo)<=3)).map(r=>({id,a,r})));
-    const pen=top.flatMap(({id,a})=>(a.recibos||[]).filter(r=>r&&r.importe!=null&&r.estado==="pendiente"&&String(r.emitido||"")<=m.fv&&String(r.emitido||"")>=sumaDias(m.fv,-95)).map(r=>({id,a,r})));
+    const pen=top.flatMap(({id,a})=>(a.recibos||[]).filter(r=>r&&r.importe!=null&&r.estado==="pendiente"&&String(r.emitido||"")<=m.fv&&String(r.emitido||"")>=sumaDias(m.fv,-200)).map(r=>({id,a,r})));
     for(const [lista,pagado] of [[pag,true],[pen,false]]){const sub=sumaExacta(lista,m.importe);
       if(sub&&new Set(sub.map(y=>y.id)).size>1){const ids=[...new Set(sub.map(y=>y.id))];return [{id:ids[0],a:S.alumnos.get(ids[0]),pt:7,rec:sub.map(y=>y.r),pagado,fam:ids.slice(1).map(i=>({id:i,a:S.alumnos.get(i)}))}]}}}
   return res.length>1&&res[0].pt===res[1].pt?res.filter(r=>r.pt===res[0].pt).slice(0,4):res.slice(0,1);
@@ -1608,7 +1613,7 @@ const BC_DESDE="2027-01-01";let bcCorriendo=false;
 async function bancoAutoPagar(){if(bcCorriendo||S.role!=="dir"||esMos()||S.pv||!GB.ok||!S.alOk)return 0;bcCorriendo=true;let n=0;
   try{for(const m of movsTodos()){if(!["bizum","transf"].includes(m.cat)||m.importe<=0||String(m.fv)<BC_DESDE)continue;
       const e=enlaceCobro(m);if(e.length!==1)continue;const x=e[0];if(!x.id||x.pagado||x.porImp||x.pre||x.sinAl||(!x.man&&x.pt<6))continue;/* pt 6: nombre y apellido (o lo que escribe la familia) + importe; con menos, hay que confirmarlo */
-      const rec=(x.rec||[]).filter(r=>r&&r.estado==="pendiente"&&r.origen==="app");if(!rec.length||rec.length!==(x.rec||[]).length)continue;
+      const rec=(x.rec||[]).filter(r=>r&&r.estado==="pendiente"&&r.estado!=="anulado");/* también los de Argos que siguen pendientes (noviembre, diciembre…) */if(!rec.length||rec.length!==(x.rec||[]).length)continue;
       const tot=r2(rec.reduce((t,r)=>t+(+r.importe||0),0));if(Math.abs(tot-(x.junto?x.tot:m.importe))>0.005)continue;
       const ids=[x.id,...((x.fam||[]).map(f=>f.id))],forma=m.cat==="bizum"?"Bizum":"Transferencia";
       for(const aid of ids){const a=S.alumnos.get(aid);if(!a)continue;const mios=new Set(rec.filter(r=>(a.recibos||[]).includes(r)).map(r=>r.id||r.numero));if(!mios.size)continue;
@@ -1624,7 +1629,7 @@ function vEnlaceCobro(m){if(!["bizum","transf"].includes(m.cat)||m.importe<=0)re
   if(!e.length)return `<br><span class="pill" style="background:#fdecea;color:var(--bad);font-weight:700">⚠ Sin alumno</span> <span class="note" style="color:var(--bad)">No se sabe de quién es${m.ordenante?"":" (sube el PDF del banco para ver quién paga)"}: elige el recibo</span>${elegir}`;
   if(e.every(x=>x.porImp))return `<br><span class="pill" style="background:#fdecea;color:var(--bad);font-weight:700">⚠ Sin alumno</span> <span class="note" style="color:var(--bad)">por el importe, ¿puede ser ${e.map(x=>`<a href="#" data-act="ir" data-id="${esc(x.id)}">${esc(titulo(x.a.nombre))}</a> (${esc(String((x.rec[0]&&(x.rec[0].numero||x.rec[0].concepto))||""))})`).join(" o ")}? Compruébalo y elige el recibo</span>${elegir}`;
   const txt=x=>`${x.junto?`junto con ${x.junto.map(j=>`el Bizum de ${eur(j.importe)}${j.fv!==m.fv?" del "+fmtFecha(j.fv):""}`).join(" y ")} = <b>${eur(x.tot)}</b>: `:""}${x.id?`<a href="#" data-act="ir" data-id="${esc(x.id)}">${esc(titulo(x.a.nombre))}</a>`:`<b>${esc(titulo(x.a.nombre))}</b>`}${x.fam&&x.fam.length?x.fam.map(f=>` y <a href="#" data-act="ir" data-id="${esc(f.id)}">${esc(titulo(f.a.nombre))}</a>`).join("")+" (hermanos)":""}${x.sinAl?(x.sinAl==="prueba"?" · <b>clase de prueba</b>, no se apuntó (sin recibo; hazle factura en Argos)":" · ingreso sin alumno"):x.pre?` (primer recibo de la preinscripción${x.pre.bizum?", la familia dijo que pagó por Bizum":""})`:x.rec.length?` (${x.rec.map(r=>esc(r.numero||r.concepto||"")).join(" + ")} · ${x.pagado?"pagado en Argos":"pendiente en Argos"})`:""}`;
-  const conf=e.length===1&&!e[0].man&&!e[0].pagado&&e[0].id&&!e[0].fam&&!e[0].junto&&(e[0].rec||[]).length===1&&e[0].rec[0].estado==="pendiente"&&e[0].rec[0].origen==="app"&&e[0].pt<6&&String(m.fv)>=BC_DESDE;
+  const conf=e.length===1&&!e[0].man&&!e[0].pagado&&e[0].id&&!e[0].fam&&!e[0].junto&&(e[0].rec||[]).length===1&&e[0].rec[0].estado==="pendiente"&&e[0].pt<6&&String(m.fv)>=BC_DESDE;
   if(conf)return `<br><span class="note" style="color:var(--warn)">→ ¿es de ${txt(e[0])}? (no es seguro: confírmalo)</span> <button class="btn small primary" data-gb="enlok" data-k="${k}" data-al="${esc(e[0].id)}" data-n="${esc(e[0].rec[0].numero||e[0].rec[0].id)}">Sí, dar por pagado</button>${elegir}`;
   return `<br><span class="note">→ ${e.length===1?txt(e[0]):`<span style="color:var(--warn)">puede ser</span> ${e.map(txt).join(" o ")}`}${e[0].man?` · elegido a mano <button class="btn small" data-gb="enlno" data-k="${k}" title="Quitar el recibo elegido" aria-label="Quitar">×</button>`:""}</span>${e.length===1&&!abierto&&!e[0].man?"":elegir}`;
 }

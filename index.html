@@ -400,7 +400,7 @@ details.fh{display:block}details.fh summary{cursor:pointer}
 </main>
 <div id="layer"></div>
 <script>window.__fbListo=new Promise(r=>{window.__fbResolver=r});window.__preListo=new Promise(r=>{window.__preResolver=r})</script>
-<script type="module" src="fb.js?v=24dic-v321"></script>
+<script type="module" src="fb.js?v=24dic-v323"></script>
 <script>
 const DIAS=["Lunes","Martes","Miércoles","Jueves","Viernes"];
 const HORAS=["10-11","11-12","3-4","4-5","5-6","6-7","7-8","8-9","9-10"];
@@ -1313,7 +1313,7 @@ function idPorNombre(n){n=n.replace(/\s+/g," ").trim().toUpperCase();for(const [
 
 
 /* ---------- vistas ---------- */
-const APP_VER="24dic-v321";
+const APP_VER="24dic-v323";
 /* Desplegables (<details>): la app vuelve a dibujar la pantalla cada vez que llegan datos, y se cerraban solos. Se recuerda lo que
    la usuaria abre o cierra (por el texto del título, sin números) y se respeta al volver a dibujar (08/11/2026). */
 const DET={};const detKey=d=>{const sm=d.querySelector("summary");return sm?sm.textContent.replace(/[\d.,€]+/g,"").replace(/\s+/g," ").trim().slice(0,60):""};
@@ -2015,7 +2015,9 @@ function reciboArgos(a,r,prev){
   return {id:prev?prev.id:"r"+r.numero.replace(/[^A-Za-z0-9]/g,"-"),numero:r.numero,concepto:MESES[m-1][0].toUpperCase()+MESES[m-1].slice(1)+" "+y+(cur?" · "+cur:""),curso:cur,
     emitido:r.fecha,importe:r.importe,estado:r.estado,pagado:r.estado==="pagado"?(r.fechaPago||(prev&&prev.pagado)||""):"",forma:r.forma||"",origen:"argos",
     /* cobrado en la Caja de la app: se mantiene aunque Argos aún lo tenga pendiente */
-    ...(prev&&prev.caja&&prev.caja.id?{caja:prev.caja,...(r.estado!=="pagado"?{estado:"pagado",pagado:prev.pagado||"",forma:prev.forma||""}:{})}:{})};
+    ...(prev&&prev.caja&&prev.caja.id?{caja:prev.caja,...(r.estado!=="pagado"?{estado:"pagado",pagado:prev.pagado||"",forma:prev.forma||""}:{})}:{}),
+    /* 24/12/2026: pagado con un Bizum o transferencia del banco (desde enero): también se mantiene */
+    ...(prev&&prev.banco&&prev.banco.id&&!(prev.caja&&prev.caja.id)?{banco:prev.banco,...(r.estado!=="pagado"?{estado:"pagado",pagado:prev.pagado||"",forma:prev.forma||""}:{})}:{})};
 }
 /* 22/11/2026: recibo de clase suelta hecho a mano en Argos (otro número, misma fecha e importe) → se junta con el HX de la app */
 const hxDeArgos=(l,r)=>l.findIndex(x=>x&&x.serie==="HX"&&x.origen==="app"&&x.argos===r.numero&&!x.argosMano);/* los pasados a mano a Argos quedan anulados y el de Argos entra aparte */
@@ -5876,7 +5878,7 @@ function onLink(){
   if(S.esDir)arrancarDireccion(db);else arrancarCuenta(db,user);
 })();
 </script>
-<script src="gestion.js?v=24dic-v321"></script>
+<script src="gestion.js?v=24dic-v323"></script>
 
 
 </body></html>

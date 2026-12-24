@@ -1107,7 +1107,9 @@ function vGastos(){
   const ms=mesesBanco();if(!GB.mes||!ms.includes(GB.mes)){const n=k=>Object.keys((GB.docs.find(d=>d.id===k)||{}).movs||{}).length;GB.mes=ms.find(k=>n(k)>=10)||ms[0]||""}const mes=GB.mes;
   const todos=movsTodos(),delMes=todos.filter(m=>m.mes===mes),cuentas=[...new Set(todos.map(m=>m.cuenta))].sort();
   const q=nzC(GB.q);
-  const vis=delMes.filter(m=>(!GB.cuenta||m.cuenta===GB.cuenta)&&(!GB.cat||(GB.cat==="sinjust"?necesitaJust(m):m.cat===GB.cat))&&(!q||nzC(m.concepto+" "+(m.ordenante||"")+" "+(m.obs||"")+" "+(m.nota||"")).includes(q)))
+  const sinAlM=m=>["bizum","transf"].includes(m.cat)&&m.importe>0&&(()=>{const e=enlaceCobro(m);return !e.length||e.every(x=>x.porImp)})();
+  setTimeout(()=>{bancoAutoPagar()},400);
+  const vis=delMes.filter(m=>(!GB.cuenta||m.cuenta===GB.cuenta)&&(!GB.cat||(GB.cat==="sinjust"?necesitaJust(m):GB.cat==="sinal"?sinAlM(m):m.cat===GB.cat))&&(!q||nzC(m.concepto+" "+(m.ordenante||"")+" "+(m.obs||"")+" "+(m.nota||"")).includes(q)))
     .sort((x,y)=>String(y.fv).localeCompare(String(x.fv))||String(y.fo).localeCompare(String(x.fo)));
   const base=delMes.filter(m=>!GB.cuenta||m.cuenta===GB.cuenta);
   const porCat={};for(const m of base)porCat[m.cat||"pend"]=(porCat[m.cat||"pend"]||0)+m.importe;
@@ -1131,7 +1133,7 @@ function vGastos(){
   <div class="bar" style="gap:8px;flex-wrap:wrap;margin-top:6px">
     <label class="f" style="flex:0 1 170px">Mes<select id="gb-mes">${ms.map(m=>`<option value="${m}" ${m===mes?"selected":""}>${mesTxt(m)}</option>`).join("")}</select></label>
     <label class="f" style="flex:0 1 150px">Cuenta<select id="gb-cuenta"><option value="">Todas</option>${cuentas.map(c=>`<option value="${c}" ${c===GB.cuenta?"selected":""}>${ctaTxt(c)}</option>`).join("")}</select></label>
-    <label class="f" style="flex:0 1 230px">Categoría<select id="gb-cat"><option value="">Todas</option><option value="pend" ${GB.cat==="pend"?"selected":""}>Pendientes de clasificar</option><option value="sinjust" ${GB.cat==="sinjust"?"selected":""}>Les falta algún documento</option>${CATS.filter(([k])=>k!=="pend").map(([k,l])=>`<option value="${k}" ${GB.cat===k?"selected":""}>${esc(l)}</option>`).join("")}</select></label>
+    <label class="f" style="flex:0 1 230px">Categoría<select id="gb-cat"><option value="">Todas</option><option value="pend" ${GB.cat==="pend"?"selected":""}>Pendientes de clasificar</option><option value="sinal" ${GB.cat==="sinal"?"selected":""}>Bizum y transferencias sin alumno</option><option value="sinjust" ${GB.cat==="sinjust"?"selected":""}>Les falta algún documento</option>${CATS.filter(([k])=>k!=="pend").map(([k,l])=>`<option value="${k}" ${GB.cat===k?"selected":""}>${esc(l)}</option>`).join("")}</select></label>
     <label class="f" style="flex:1 1 180px">Buscar<input type="search" id="gb-q" value="${esc(GB.q)}" placeholder="Concepto"></label>
     <label class="f" style="flex:0 1 170px" title="Lo anterior a esta fecha no pide documentos ni cuenta en la rentabilidad">La app cuenta desde<input type="date" id="gb-docdesde" value="${esc(docDesde())}"></label></div>
   <details style="margin:2px 0 8px" ${GB.verReq?"open":""}><summary class="note">Qué documento pide cada categoría, además del justificante del banco</summary>
@@ -1176,8 +1178,9 @@ function vGastos(){
     </div>
   </div>
   ${vNominasMes(mes)}
+  ${(()=>{const l=delMes.filter(sinAlM),tot=r2(l.reduce((t,m)=>t+m.importe,0));return l.length&&GB.cat!=="sinal"?`<div class="aviso no" style="display:block;margin-top:14px;background:#fdecea;border-color:var(--bad);color:var(--bad)"><b>⚠ ${l.length} Bizum${l.length===1?"":"s"} o transferencia${l.length===1?"":"s"} sin alumno este mes (${eur(tot)})</b>: no se sabe qué recibo pagan, así que sus recibos siguen pendientes. <button class="btn small primary" data-gb="vercat" data-v="sinal">Verlos</button></div>`:""})()}
   <div class="bar" style="margin-top:18px"><h2 style="font-size:19px">Movimientos</h2><span class="legend">${vis.length} de ${delMes.length}</span></div>
-  <div class="panel">${vis.map(m=>{const t=catTipo(m.cat);return `<div class="row" style="flex-wrap:wrap;padding:6px 12px;align-items:flex-start">
+  <div class="panel">${vis.map(m=>{const t=catTipo(m.cat),rojo=sinAlM(m);return `<div class="row" style="flex-wrap:wrap;padding:6px 12px;align-items:flex-start;${rojo?"background:#fdecea;border-left:4px solid var(--bad)":""}">
     <span class="note" style="font-variant-numeric:tabular-nums;min-width:62px">${fmtFecha(m.fv)}<br>${esc(ctaTxt(m.cuenta))}</span>
     <span class="grow" style="white-space:normal;flex-basis:240px">${esc(m.concepto)}${m.ordenante||m.obs?`<br><span class="note">${esc(titulo(String(m.ordenante||"").toLowerCase()))}${m.obs?` · «${esc(m.obs)}»`:""}</span>`:""}${m.nota?`<br><span class="note">«${esc(m.nota)}»</span>`:""}${vTpvOps(m)}${vEnlaceCobro(m)}${m.auto&&m.cat!=="pend"?` <span class="note" title="Clasificado automáticamente">· auto</span>`:""}${(()=>{/* 15/11/2026: el alquiler con retención lo dice también aquí, con la base y la retención de ese pago */
       if(m.cat!=="alquiler"||m.importe>=0)return "";const x=alqCfg()[claveMov(m.concepto)];
@@ -1436,7 +1439,9 @@ document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.c
   else if(act==="enl"){GB.enl=t.dataset.k;GB.enlQ="";render();setTimeout(()=>{const i=$("#gb-enlq");if(i)i.focus()},0)}
   else if(act==="enlcerrar"){GB.enl=null;render()}
   else if(act==="enlok"||act==="enlno"){const [mes,id]=t.dataset.k.split("|"),d=GB.docs.find(x=>x.id===mes),m=d&&d.movs&&d.movs[id];if(!m)return;const v=act==="enlok"?{id:t.dataset.al,nums:[t.dataset.n]}:null;
-    try{await S.db.doc("banco/"+mes).update({["movs."+id+".enl"]:v});m.enl=v;GB.enl=null;render();toast(v?"Recibo enlazado":"Recibo quitado")}catch(e){console.error(e);toast("No se ha podido guardar.")}}
+    try{await S.db.doc("banco/"+mes).update({["movs."+id+".enl"]:v});m.enl=v;GB.enl=null;
+      if(!v)await bcDespagar(mes,id);else await bancoAutoPagar();
+      render();toast(v?"Recibo enlazado":"Recibo quitado")}catch(e){console.error(e);toast("No se ha podido guardar.")}}
   /* 14/11/2026 (titular): cobro sin alumno, p. ej. una clase de prueba de alguien que no se ha apuntado. movs.<id>.enl =
      {sinAl:"prueba"|"otro", nom, tel, nota, t, por}: deja de salir como «sin alumno» y en Descuadres, y se recuerda para el futuro */
   else if(act==="enlprueba"||act==="enlotro"){const [mes,id]=t.dataset.k.split("|"),d=GB.docs.find(x=>x.id===mes),m=d&&d.movs&&d.movs[id];if(!m)return;
@@ -1537,12 +1542,19 @@ const PAL_NO=new Set(["ENERO","FEBRERO","MARZO","ABRIL","MAYO","JUNIO","JULIO","
 function preCandidatos(imp,f){const P=typeof PR!=="undefined"&&PR.docs?PR.docs:[];
   return P.filter(p=>p&&["alta","completada","procesando","enviada"].includes(p.estado)&&(()=>{const pr=p.primer||(typeof preProrrateo==="function"?preProrrateo(p.importe,p.clases,p.inicio):null);return pr&&Math.abs(+pr.total-imp)<0.005})()&&(!p.bizum||difDias(String(p.bizum).slice(0,10),f)<=4))
     .map(p=>({id:p.alumno&&S.alumnos.has(p.alumno)?p.alumno:"",a:(p.alumno&&S.alumnos.get(p.alumno))||{nombre:p.nombre||""},pt:6,rec:[],pagado:false,pre:p})).slice(0,3)}
-function enlaceCobro(m){const r=enlaceCobroBase(m);if(r.length||m.enl||m._junto||m.cat!=="bizum")return r;
+/* 24/12/2026 (titular): si el concepto no dice nada útil («clases de matemáticas») y no coincide ningún nombre: recibos PENDIENTES
+   (de los últimos 95 días) por ese importe exacto, como «¿puede ser?». Nunca se dan por pagados solos: hay que elegirlo. */
+function candImporte(m){const out=[];for(const [id,a] of S.alumnos){if(!a||a.baja)continue;
+    const rs=(a.recibos||[]).filter(r=>r&&r.estado==="pendiente"&&Math.abs(+r.importe-m.importe)<0.005&&String(r.emitido||"")<=m.fv&&String(r.emitido||"")>=sumaDias(m.fv,-95));
+    if(rs.length)out.push({id,a,pt:2,rec:rs.slice(0,1),pagado:false,porImp:true})}
+  return out.length&&out.length<=4?out:[]}
+function enlaceCobro(m){const r=enlaceCobroBase(m);if(r.length||m.enl)return r;if(m._junto)return r;
+  if(m.cat!=="bizum"){return candImporte(m)}
   const pc=preCandidatos(m.importe,m.fv);if(pc.length)return pc;
   const sib=movsTodos().filter(x=>x.id!==m.id&&x.cat===m.cat&&x.importe>0&&String(x.concepto)===String(m.concepto)&&Math.abs(difDias(x.fv,m.fv))<=1&&!x.enl);
-  if(!sib.length||sib.length>3)return [];
+  if(!sib.length||sib.length>3)return candImporte(m);
   const tot=r2(m.importe+sib.reduce((s,x)=>s+x.importe,0)),mm={...m,importe:tot,_junto:true};let r3=enlaceCobroBase(mm);if(!r3.length)r3=preCandidatos(tot,m.fv);
-  return r3.map(x=>({...x,junto:sib,tot}))}
+  return r3.length?r3.map(x=>({...x,junto:sib,tot})):candImporte(m)}
 function enlaceCobroBase(m){
   const forma=m.cat==="bizum"?/bizum/i:/transf/i,res=[];
   if(m.enl&&m.enl.sinAl)return [{id:"",a:{nombre:m.enl.nom||"sin nombre"},pt:99,rec:[],pagado:false,man:true,sinAl:m.enl.sinAl}];
@@ -1589,11 +1601,31 @@ function sumaExacta(lista,imp){const L=lista.slice(0,10),n=L.length;let mejor=nu
   for(let k=1;k<(1<<n);k++){let t=0,c=0;for(let i=0;i<n;i++)if(k&(1<<i)){t+=+L[i].r.importe||0;c++}
     if(Math.abs(t-imp)<0.005&&(!mejor||c<mejor.c))mejor={k,c}}
   return mejor?L.filter((_,i)=>mejor.k&(1<<i)):null}
+/* 24/12/2026 (titular): desde enero los recibos los hace la app (no Argos). Un Bizum o una transferencia del banco que encaja con UN solo
+   alumno y con recibos de la app pendientes que suman su importe deja esos recibos PAGADOS solos (forma Bizum/Transferencia, día del
+   movimiento, banco:{mes,id}). Solo movimientos desde el 01/01/2027 y solo dirección. Si se quita el enlace, vuelven a pendiente. */
+const BC_DESDE="2027-01-01";let bcCorriendo=false;
+async function bancoAutoPagar(){if(bcCorriendo||S.role!=="dir"||esMos()||S.pv||!GB.ok||!S.alOk)return 0;bcCorriendo=true;let n=0;
+  try{for(const m of movsTodos()){if(!["bizum","transf"].includes(m.cat)||m.importe<=0||String(m.fv)<BC_DESDE)continue;
+      const e=enlaceCobro(m);if(e.length!==1)continue;const x=e[0];if(!x.id||x.pagado||x.porImp||x.pre||x.sinAl||(!x.man&&x.pt<6))continue;/* pt 6: nombre y apellido (o lo que escribe la familia) + importe; con menos, hay que confirmarlo */
+      const rec=(x.rec||[]).filter(r=>r&&r.estado==="pendiente"&&r.origen==="app");if(!rec.length||rec.length!==(x.rec||[]).length)continue;
+      const tot=r2(rec.reduce((t,r)=>t+(+r.importe||0),0));if(Math.abs(tot-(x.junto?x.tot:m.importe))>0.005)continue;
+      const ids=[x.id,...((x.fam||[]).map(f=>f.id))],forma=m.cat==="bizum"?"Bizum":"Transferencia";
+      for(const aid of ids){const a=S.alumnos.get(aid);if(!a)continue;const mios=new Set(rec.filter(r=>(a.recibos||[]).includes(r)).map(r=>r.id||r.numero));if(!mios.size)continue;
+        const recibos=(a.recibos||[]).map(r=>mios.has(r.id||r.numero)&&r.estado==="pendiente"?{...r,estado:"pagado",pagado:m.fv,forma,banco:{mes:m.mes,id:m.id,auto:!x.man,t:nowISO()}}:r);
+        if(await save(aid,{recibos})){a.recibos=recibos;n+=mios.size}}}}
+  catch(err){console.error(err)}finally{bcCorriendo=false}
+  if(n){toast(`${n} recibo${n===1?"":"s"} marcado${n===1?"":"s"} como pagado${n===1?"":"s"} con el banco`);try{render()}catch(_){}}return n}
+async function bcDespagar(mes,id){for(const [aid,a] of S.alumnos){const hay=(a.recibos||[]).some(r=>r&&r.banco&&r.banco.mes===mes&&r.banco.id===id);if(!hay)continue;
+  const recibos=a.recibos.map(r=>r&&r.banco&&r.banco.mes===mes&&r.banco.id===id&&!r.caja?(({banco,...o})=>({...o,estado:"pendiente",pagado:"",forma:""}))(r):r);if(await save(aid,{recibos}))a.recibos=recibos}}
 function vEnlaceCobro(m){if(!["bizum","transf"].includes(m.cat)||m.importe<=0)return "";const e=enlaceCobro(m);
   const k=`${esc(m.mes)}|${esc(m.id)}`,abierto=GB.enl===m.mes+"|"+m.id;
   const elegir=abierto?vElegirRecibo(m):` <button class="btn small" data-gb="enl" data-k="${k}" title="Elige el alumno y el recibo que paga este ${m.cat==="bizum"?"Bizum":"ingreso"} (por ejemplo, si viene a nombre del padre o la madre)">${e.length&&e[0].man?"Cambiar":"Elegir recibo"}</button>`;
-  if(!e.length)return `<br><span class="note" style="color:var(--warn)">→ sin alumno identificado${m.ordenante?"":" (sube el PDF del banco para ver quién paga, o elígelo)"}</span>${elegir}`;
+  if(!e.length)return `<br><span class="pill" style="background:#fdecea;color:var(--bad);font-weight:700">⚠ Sin alumno</span> <span class="note" style="color:var(--bad)">No se sabe de quién es${m.ordenante?"":" (sube el PDF del banco para ver quién paga)"}: elige el recibo</span>${elegir}`;
+  if(e.every(x=>x.porImp))return `<br><span class="pill" style="background:#fdecea;color:var(--bad);font-weight:700">⚠ Sin alumno</span> <span class="note" style="color:var(--bad)">por el importe, ¿puede ser ${e.map(x=>`<a href="#" data-act="ir" data-id="${esc(x.id)}">${esc(titulo(x.a.nombre))}</a> (${esc(String((x.rec[0]&&(x.rec[0].numero||x.rec[0].concepto))||""))})`).join(" o ")}? Compruébalo y elige el recibo</span>${elegir}`;
   const txt=x=>`${x.junto?`junto con ${x.junto.map(j=>`el Bizum de ${eur(j.importe)}${j.fv!==m.fv?" del "+fmtFecha(j.fv):""}`).join(" y ")} = <b>${eur(x.tot)}</b>: `:""}${x.id?`<a href="#" data-act="ir" data-id="${esc(x.id)}">${esc(titulo(x.a.nombre))}</a>`:`<b>${esc(titulo(x.a.nombre))}</b>`}${x.fam&&x.fam.length?x.fam.map(f=>` y <a href="#" data-act="ir" data-id="${esc(f.id)}">${esc(titulo(f.a.nombre))}</a>`).join("")+" (hermanos)":""}${x.sinAl?(x.sinAl==="prueba"?" · <b>clase de prueba</b>, no se apuntó (sin recibo; hazle factura en Argos)":" · ingreso sin alumno"):x.pre?` (primer recibo de la preinscripción${x.pre.bizum?", la familia dijo que pagó por Bizum":""})`:x.rec.length?` (${x.rec.map(r=>esc(r.numero||r.concepto||"")).join(" + ")} · ${x.pagado?"pagado en Argos":"pendiente en Argos"})`:""}`;
+  const conf=e.length===1&&!e[0].man&&!e[0].pagado&&e[0].id&&!e[0].fam&&!e[0].junto&&(e[0].rec||[]).length===1&&e[0].rec[0].estado==="pendiente"&&e[0].rec[0].origen==="app"&&e[0].pt<6&&String(m.fv)>=BC_DESDE;
+  if(conf)return `<br><span class="note" style="color:var(--warn)">→ ¿es de ${txt(e[0])}? (no es seguro: confírmalo)</span> <button class="btn small primary" data-gb="enlok" data-k="${k}" data-al="${esc(e[0].id)}" data-n="${esc(e[0].rec[0].numero||e[0].rec[0].id)}">Sí, dar por pagado</button>${elegir}`;
   return `<br><span class="note">→ ${e.length===1?txt(e[0]):`<span style="color:var(--warn)">puede ser</span> ${e.map(txt).join(" o ")}`}${e[0].man?` · elegido a mano <button class="btn small" data-gb="enlno" data-k="${k}" title="Quitar el recibo elegido" aria-label="Quitar">×</button>`:""}</span>${e.length===1&&!abierto&&!e[0].man?"":elegir}`;
 }
 /* Buscador para elegir el recibo: alumnos por nombre; de cada uno, sus recibos más cercanos al importe y la fecha del movimiento. */

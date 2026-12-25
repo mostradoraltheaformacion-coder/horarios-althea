@@ -1789,6 +1789,9 @@ async function gbSubirJustificantes(files){
       /* 13/12/2026 (titular): una factura que ya estaba enganchada (subida con otra versión o a mano) no se guarda otra vez en espera */
       if(!m&&c.slot==="doc"&&c.tipo==="Factura"&&c.importe>0){const o2=dpOcupado(c,usados);
         if(o2){GB.just.ya.push(`${quien} · el cargo del ${fmtFecha(o2.m.fv)} (${eur(Math.abs(o2.m.importe))}) ya tiene su factura «${o2.d.n||"factura"}»: no se sube otra vez. Si no es la misma, quita la de ese cargo y vuelve a subir esta.`);GB.just.hecho++;continue}}
+      /* 25/12/2026 (titular): la «Liquidación de cuenta corriente» del Sabadell no es una factura: leía el «saldo medio» (1.187,02 €) como importe.
+         Si sus comisiones se compensan (mantenimiento 60 € − bonificación 60 €) no hay cargo; si hay alguno, va con su comisión del banco. */
+      if(!m&&/LIQUIDACI[OÓ]N DE CUENTA/i.test(String(c.texto||"")+" "+items.map(i=>i.s).join(" "))){GB.just.ya.push(`${f.name} · es la liquidación de la cuenta del banco, no una factura: no se guarda en espera (si hay comisión, adjúntala a mano a ese cargo)`);GB.just.hecho++;continue}
       if(!m&&c.slot==="doc"&&c.tipo==="Factura"&&c.importe>0){const P=await dpLeer();
         if(P.some(x=>x.firma===firma)){GB.just.ya.push(`Factura · ${quien} · ya estaba guardada esperando su cargo`);GB.just.hecho++;continue}
         const r=await as.upload(f,{clase:"gasto"}),cc=JSON.parse(JSON.stringify({...c,texto:String(c.texto||"").slice(0,6000)})),e={arch:{id:r.id,n:f.name.slice(0,80)},firma,c:cc,quien:String(quien).slice(0,80),imp:r2(c.importe),fv:c.fv||"",t:nowISO()};

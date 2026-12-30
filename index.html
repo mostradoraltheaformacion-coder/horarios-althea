@@ -374,6 +374,7 @@ details.fh{display:block}details.fh summary{cursor:pointer}
     <button role="tab" id="t-conflictos" data-v="conflictos" aria-selected="false">Conflictos</button>
     <button role="tab" id="t-mensajes" data-v="mensajes" aria-selected="false">Mensajes</button>
     <button role="tab" id="t-avisos" class="dironly avtab" data-v="avisos" aria-selected="false">Avisos</button>
+    <button role="tab" id="t-difusion" data-v="difusion" aria-selected="false" style="display:none">Difusión</button>
     <button role="tab" id="t-nominas" class="profonly" data-v="nominas" aria-selected="false">Mis nóminas</button>
     <button role="tab" id="t-misfich" class="profonly" data-v="misfich" aria-selected="false">Mis fichajes</button>
     <button role="tab" id="t-accal" class="accal" data-v="accal" aria-selected="false">Acceso alumnos</button>
@@ -400,7 +401,7 @@ details.fh{display:block}details.fh summary{cursor:pointer}
 </main>
 <div id="layer"></div>
 <script>window.__fbListo=new Promise(r=>{window.__fbResolver=r});window.__preListo=new Promise(r=>{window.__preResolver=r})</script>
-<script type="module" src="fb.js?v=30dic-v327"></script>
+<script type="module" src="fb.js?v=30dic-v328"></script>
 <script>
 const DIAS=["Lunes","Martes","Miércoles","Jueves","Viernes"];
 const HORAS=["10-11","11-12","3-4","4-5","5-6","6-7","7-8","8-9","9-10"];
@@ -1313,7 +1314,7 @@ function idPorNombre(n){n=n.replace(/\s+/g," ").trim().toUpperCase();for(const [
 
 
 /* ---------- vistas ---------- */
-const APP_VER="30dic-v327";
+const APP_VER="30dic-v328";
 /* Desplegables (<details>): la app vuelve a dibujar la pantalla cada vez que llegan datos, y se cerraban solos. Se recuerda lo que
    la usuaria abre o cierra (por el texto del título, sin números) y se respeta al volver a dibujar (08/11/2026). */
 const DET={};const detKey=d=>{const sm=d.querySelector("summary");return sm?sm.textContent.replace(/[\d.,€]+/g,"").replace(/\s+/g," ").trim().slice(0,60):""};
@@ -1325,7 +1326,7 @@ function render(){document.body.classList.toggle("wm",S.screen!=="app"||S.role==
 /* 28/11/2026 (titular): el menú de dirección tenía más de 20 pestañas sueltas. Se agrupan en secciones; debajo salen solo las de la
    sección de la pestaña abierta. Al volver a una sección se abre la última pestaña que se usó en ella. Solo si hay más de 10 pestañas
    visibles (dirección); profesoras y mostrador lo ven como siempre. El número de la sección suma los de sus pestañas («Pendientes · 13»). */
-const NAV_GR=[["Pendientes",["pendientes"]],["Clases",["semana","calendario","sesiones","asistencia","faltas","cambios","conflictos"]],["Alumnos",["alumnos","avisos","mensajes","accal"]],
+const NAV_GR=[["Pendientes",["pendientes"]],["Clases",["semana","calendario","sesiones","asistencia","faltas","cambios","conflictos"]],["Alumnos",["alumnos","avisos","mensajes","difusion","accal"]],
   ["Cobros",["recibos","cobros","caja","descuadres","argos","tarifas"]],["Contabilidad",["gastos","facturacion"]],["Equipo",["fichajes","accesos","registro","nominas","misfich"]]];
 const navGrDe=v=>{const x=NAV_GR.find(([,l])=>l.includes(v));return x?x[0]:"Otros"};
 const NAVG={ult:{},obs:null,t:0};
@@ -1398,6 +1399,7 @@ function render0(){
   if(S.view==="cambios"){app.innerHTML=vCambios();return}
   if(S.view==="calendario"){app.innerHTML=vCalendario();return}
   if(S.view==="vacaciones"){app.innerHTML=vVacaciones();return}
+  if(S.view==="difusion"){if(difPuede()){app.innerHTML=vDifusion();return}S.view="semana"}
   if(S.view==="semana") app.innerHTML=vSemana();
   if(S.view==="alumnos") app.innerHTML=vAlumnos();
   if(S.view==="faltas") app.innerHTML=vFaltas();
@@ -1665,6 +1667,82 @@ document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.c
     const l=txt.split(/\n+/).map(x=>x.split(";")).filter(x=>x.length>=3).map(([n,d,h])=>({id:(iso(d)||"x").replace(/-/g,""),nombre:n.trim(),desde:iso(d),hasta:iso(h)})).filter(x=>x.nombre&&x.desde&&x.hasta&&x.hasta>=x.desde);
     if(!l.length){toast("No se ha entendido ningún periodo");return}
     try{await S.db.doc("publico/vacaciones").set({l,t:nowISO()});VAC.l=l;render();toast("Periodos guardados")}catch(_){toast("No se ha podido guardar")}}});
+
+/* ============================================================================================
+   30/12/2026 (titular): LISTAS DE DIFUSIÓN DE WHATSAPP. Fani lleva en el móvil del centro listas de difusión para los comunicados.
+   WhatsApp no deja tocarlas desde fuera, así que la app calcula quién tiene que estar en cada una (activos, antiguos, por profesora,
+   por día, por curso o una selección a mano) y dice a quién AÑADIR y a quién QUITAR desde la última vez que se actualizó.
+   difusion/datos = {items:[{tel,n:[nombres],rel,act,ant,pf,dias,cu}],t}: lo publica dirección/Ainea (Fani no lee todas las fichas).
+   difusion/hechos = {listas:{clave:{tels,t,por}},man:{nombre:[tels]}}: lo que ya está en WhatsApp. Ven y usan: dirección, Ainea y Fani.
+   ============================================================================================ */
+const DIF={datos:null,hechos:null,sub:false,lista:"act",sel:"",q:"",marc:new Set(),pub:""};
+const difPuede=()=>(S.role==="dir"&&!esMos()&&!S.pv)||esEnc()||(S.role==="profe"&&S.myProfe==="Fani"&&!S.pv);
+const difCalcula=()=>S.role==="dir"&&!S.pv&&(!esMos()||esEnc());
+function difEscuchar(){if(DIF.sub||!S.db)return;DIF.sub=true;
+  try{S.db.doc("difusion/datos").onSnapshot(d=>{DIF.datos=d.exists?d.data():{items:[]};if(S.view==="difusion")render()},()=>{})}catch(_){}
+  try{S.db.doc("difusion/hechos").onSnapshot(d=>{DIF.hechos=d.exists?d.data():{listas:{},man:{}};if(S.view==="difusion")render()},()=>{})}catch(_){}}
+function difItems(){if(!difCalcula())return (DIF.datos&&DIF.datos.items)||[];const m=new Map();
+  for(const [,a] of S.alumnos){if(!a||!a.nombre||(typeof esAlPrueba==="function"&&esAlPrueba(a)))continue;let cs=[];try{cs=contactosAl(a)}catch(_){}if(!cs.length)continue;
+    const act=!a.baja&&!esAntiguo(a),pf=[...new Set((a.clases||[]).map(c=>c.profe))],dias=[...new Set((a.clases||[]).map(c=>c.dia))];
+    let cu=[];try{cu=[...new Set((matrizDe(a).l||[]).map(y=>String(y.curso||"").split(",")[0].trim()).filter(Boolean))]}catch(_){}
+    for(const c of cs){const x=m.get(c.tel)||{tel:c.tel,n:[],rel:"",act:false,ant:false,pf:[],dias:[],cu:[]};x.n.push(titulo(a.nombre));if(c.rel&&!x.rel)x.rel=c.rel;
+      if(act){x.act=true;x.pf=[...new Set([...x.pf,...pf])];x.dias=[...new Set([...x.dias,...dias])];x.cu=[...new Set([...x.cu,...cu])]}else x.ant=true;m.set(c.tel,x)}}
+  const l=[...m.values()].map(x=>({...x,n:[...new Set(x.n)],ant:x.ant&&!x.act})).sort((p,q)=>p.n[0].localeCompare(q.n[0],"es"));
+  /* se publica para Fani (solo si ha cambiado) */
+  const firma=JSON.stringify(l);if(firma!==DIF.pub&&S.db){DIF.pub=firma;const prev=JSON.stringify((DIF.datos&&DIF.datos.items)||[]);if(prev!==firma)S.db.doc("difusion/datos").set({items:l,t:nowISO()}).catch(()=>{})}
+  return l}
+const DIF_LISTAS=it=>{const pf=[...new Set(it.flatMap(x=>x.pf))].filter(p=>EQUIPO.includes(p)).sort(),cu=[...new Set(it.flatMap(x=>x.cu))].sort(),man=Object.keys((DIF.hechos&&DIF.hechos.man)||{}).sort();
+  return [["act","Alumnos activos"],["ant","Antiguos alumnos (de baja)"],...pf.map(p=>["pf:"+p,"Alumnos de "+p]),...DIAS.map(d=>["dia:"+d,"Vienen el "+d.toLowerCase()]),...cu.map(c=>["cu:"+c,"Curso: "+c]),...man.map(n=>["man:"+n,"Lista a mano: "+n])]};
+function difMiembros(it,k){if(k==="act")return it.filter(x=>x.act);if(k==="ant")return it.filter(x=>x.ant);
+  if(k.startsWith("pf:"))return it.filter(x=>x.act&&x.pf.includes(k.slice(3)));if(k.startsWith("dia:"))return it.filter(x=>x.act&&x.dias.includes(k.slice(4)));
+  if(k.startsWith("cu:"))return it.filter(x=>x.act&&x.cu.includes(k.slice(3)));if(k.startsWith("man:")){const s=new Set(((DIF.hechos&&DIF.hechos.man)||{})[k.slice(4)]||[]);return it.filter(x=>s.has(x.tel))}return []}
+const difNom=x=>`${x.rel?x.rel.charAt(0).toUpperCase()+x.rel.slice(1)+" de ":""}${x.n.slice(0,2).join(" y ")}${x.n.length>2?" y más":""}`;
+const difTel=t=>`${t.slice(0,3)} ${t.slice(3,5)} ${t.slice(5,7)} ${t.slice(7)}`;
+function difVcf(l){const e=t=>String(t).replace(/([,;\\])/g,"\\$1");return l.map(x=>["BEGIN:VCARD","VERSION:3.0",`FN:${e(difNom(x)+" · Althea")}`,`N:;${e(difNom(x)+" · Althea")};;;`,`TEL;TYPE=CELL:+34${x.tel}`,"ORG:Althea Formación","END:VCARD"].join("\r\n")).join("\r\n")}
+function vDifusion(){difEscuchar();if(!difPuede())return `<div class="empty">No tienes acceso a las listas de difusión.</div>`;
+  if(!DIF.hechos||(!difCalcula()&&!DIF.datos))return `<div class="empty">Cargando…</div>`;
+  const it=difItems(),LS=DIF_LISTAS(it);if(!LS.some(x=>x[0]===DIF.lista))DIF.lista="act";const k=DIF.lista,nom=(LS.find(x=>x[0]===k)||[,""])[1];
+  const mi=difMiembros(it,k),ya=((DIF.hechos.listas||{})[k])||null,yaS=new Set(ya?ya.tels:[]),ahoraS=new Set(mi.map(x=>x.tel));
+  const add=ya?mi.filter(x=>!yaS.has(x.tel)):mi,quita=ya?ya.tels.filter(t=>!ahoraS.has(t)).map(t=>it.find(x=>x.tel===t)||{tel:t,n:["(ya no está en la app)"],rel:""}):[];
+  const fila=(x,c)=>`<div class="row" style="padding:4px 0;border-top:1px solid var(--line)"><span class="grow">${esc(difNom(x))}</span><span class="note" style="font-variant-numeric:tabular-nums${c?";color:"+c:""}">${difTel(x.tel)}</span></div>`;
+  const partes=[];for(let i=0;i<mi.length;i+=256)partes.push(mi.slice(i,i+256));
+  const manual=k.startsWith("man:")||DIF.sel==="man";
+  const q=NORM(DIF.q||""),cand=it.filter(x=>!q||NORM(x.n.join(" ")+" "+x.tel).includes(q));
+  return `<div class="bar"><h2>Listas de difusión de WhatsApp</h2></div>
+    <p class="note">WhatsApp no deja cambiar las listas de difusión desde fuera: aquí tienes quién tiene que estar en cada una, al día con las fichas, y a quién <b>añadir</b> o <b>quitar</b> desde la última vez. Cuando la hayas cambiado en el móvil, pulsa «Ya está actualizada». Recuerda: a una difusión solo le llega el mensaje a quien tiene guardado el número del centro, y cada lista admite como mucho 256 contactos.</p>
+    <div class="bar" style="gap:8px;flex-wrap:wrap;margin:10px 0"><label class="f" style="flex:1 1 320px">Lista<select id="dif-lista">${LS.map(([v,t])=>`<option value="${esc(v)}" ${v===k?"selected":""}>${esc(t)}</option>`).join("")}</select></label>
+      <button class="btn" data-dif="man">+ Lista a mano</button>${k.startsWith("man:")?`<button class="btn small" data-dif="manborra">Borrar esta lista</button>`:""}</div>
+    ${k==="ant"?`<div class="aviso pend" style="display:block">Para mandar <b>publicidad</b> a antiguos alumnos hace falta que hayan dado su consentimiento (protección de datos). Los avisos del centro (cierres, normas…) no son publicidad.</div>`:""}
+    <div class="stats" style="margin:8px 0"><div class="stat"><b>${mi.length}</b><span>teléfonos en «${esc(nom)}»</span></div><div class="stat"><b style="color:${add.length?"#1a7f37":"inherit"}">${add.length}</b><span>por añadir</span></div><div class="stat"><b style="color:${quita.length?"var(--bad)":"inherit"}">${quita.length}</b><span>por quitar</span></div></div>
+    <p class="note">${ya?`Última actualización en WhatsApp: ${esc(fmtFecha(String(ya.t).slice(0,10)))}${ya.por?" ("+esc(ya.por)+")":""}.`:"Todavía no se ha marcado como actualizada: todos salen como «por añadir»."}</p>
+    ${add.length?`<h3 class="sec">Añadir a la lista (${add.length})</h3><div class="panel">${add.map(x=>fila(x,"#1a7f37")).join("")}
+      <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn small" data-dif="vcf">Descargar estos contactos (.vcf)</button><button class="btn small" data-dif="copiaadd">Copiar números</button></div></div>`:""}
+    ${quita.length?`<h3 class="sec">Quitar de la lista (${quita.length})</h3><div class="panel">${quita.map(x=>fila(x,"var(--bad)")).join("")}</div>`:""}
+    <div class="row" style="gap:8px;flex-wrap:wrap;margin:10px 0"><button class="btn primary" data-dif="hecho" ${!add.length&&!quita.length&&ya?"disabled":""}>Ya está actualizada en WhatsApp</button></div>
+    ${partes.length>1?`<div class="aviso pend" style="display:block">Esta lista tiene ${mi.length} teléfonos y una difusión admite 256: hazla en ${partes.length} listas (${partes.map((p,i)=>`parte ${i+1}: ${esc(p[0].n[0])} – ${esc(p[p.length-1].n[0])}`).join(" · ")}).</div>`:""}
+    <details class="panel" style="padding:10px 14px"><summary><b>Todos los de la lista (${mi.length})</b></summary>${mi.map(x=>fila(x)).join("")}<div style="margin-top:8px"><button class="btn small" data-dif="copiatodo">Copiar todos los números</button></div></details>
+    ${manual?`<h3 class="sec">Lista a mano</h3><div class="panel"><p class="note">Marca los teléfonos y guarda la lista con un nombre (por ejemplo «Taller de verano»).</p>
+      <input id="dif-q" placeholder="Buscar por nombre o teléfono" value="${esc(DIF.q||"")}" style="width:100%;margin:6px 0">
+      <div style="max-height:50vh;overflow:auto">${cand.map(x=>`<label class="chk" style="display:flex;padding:3px 0"><input type="checkbox" data-difm="${esc(x.tel)}" ${DIF.marc.has(x.tel)?"checked":""}><span class="grow">${esc(difNom(x))}${x.ant?' <span class="note">(antiguo)</span>':""}</span><span class="note">${difTel(x.tel)}</span></label>`).join("")}</div>
+      <div class="row" style="gap:8px;margin-top:8px"><b>${DIF.marc.size} marcados</b><button class="btn primary small" data-dif="manguarda">Guardar como lista</button><button class="btn small" data-dif="mancancela">Cancelar</button></div></div>`:""}`}
+async function difHechos(p){try{await S.db.doc("difusion/hechos").set(p,{merge:true});return true}catch(e){console.error(e);toast("No se ha podido guardar");return false}}
+document.addEventListener("change",e=>{const t=e.target;if(!t)return;if(t.id==="dif-lista"){DIF.lista=t.value;DIF.sel="";render();return}
+  if(t.dataset&&t.dataset.difm){if(t.checked)DIF.marc.add(t.dataset.difm);else DIF.marc.delete(t.dataset.difm);const b=document.querySelector('[data-dif="manguarda"]');if(b&&b.previousElementSibling)b.previousElementSibling.textContent=DIF.marc.size+" marcados"}});
+document.addEventListener("input",e=>{const t=e.target;if(t&&t.id==="dif-q"){DIF.q=t.value;clearTimeout(DIF.qt);DIF.qt=setTimeout(()=>{render();const i=document.getElementById("dif-q");if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},300)}});
+document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.closest("[data-dif]");if(!t||!difPuede())return;e.preventDefault();const act=t.dataset.dif;
+  const it=difItems(),k=DIF.lista,mi=difMiembros(it,k),ya=((DIF.hechos&&DIF.hechos.listas)||{})[k],yaS=new Set(ya?ya.tels:[]),add=ya?mi.filter(x=>!yaS.has(x.tel)):mi;
+  const copia=async l=>{try{await navigator.clipboard.writeText(l.map(x=>"+34 "+difTel(x.tel)).join("\n"));toast(`${l.length} números copiados`)}catch(_){toast("No se ha podido copiar")}};
+  if(act==="copiaadd")return copia(add);if(act==="copiatodo")return copia(mi);
+  if(act==="vcf"){const b=new Blob([difVcf(add)+"\r\n"],{type:"text/vcard"}),u=URL.createObjectURL(b),el=document.createElement("a");el.href=u;el.download=`difusion-${todayISO()}.vcf`;document.body.appendChild(el);el.click();el.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);toast("Guárdalos en los contactos del móvil antes de añadirlos a la lista");return}
+  if(act==="hecho"){if(!confirm("¿Ya has añadido y quitado esos contactos en la lista de difusión del móvil?"))return;
+    if(await difHechos({listas:{[k]:{tels:mi.map(x=>x.tel),t:nowISO(),por:S.myProfe||(typeof quienSoy==="function"?quienSoy():"")}}})){DIF.hechos={...DIF.hechos,listas:{...(DIF.hechos.listas||{}),[k]:{tels:mi.map(x=>x.tel),t:nowISO()}}};render();toast("Lista marcada como actualizada")}return}
+  if(act==="man"){DIF.sel="man";DIF.marc=new Set();render();return}
+  if(act==="mancancela"){DIF.sel="";DIF.marc=new Set();render();return}
+  if(act==="manguarda"){if(!DIF.marc.size){toast("Marca algún teléfono");return}const n=(prompt("Nombre de la lista (por ejemplo «Taller de verano»):")||"").trim().replace(/[.\/]/g," ").slice(0,40);if(!n)return;
+    if(await difHechos({man:{[n]:[...DIF.marc]}})){DIF.hechos={...DIF.hechos,man:{...(DIF.hechos.man||{}),[n]:[...DIF.marc]}};DIF.lista="man:"+n;DIF.sel="";DIF.marc=new Set();render();toast("Lista guardada")}return}
+  if(act==="manborra"&&k.startsWith("man:")){const n=k.slice(4);if(!confirm(`¿Borrar la lista «${n}»?`))return;
+    const man={...(DIF.hechos.man||{})};delete man[n];const listas={...(DIF.hechos.listas||{})};delete listas[k];
+    try{await S.db.doc("difusion/hechos").set({listas,man});DIF.hechos={listas,man};DIF.lista="act";render()}catch(_){toast("No se ha podido borrar")}}});
 
 function clasesDia(a,f,acept){
   {const vis=new Map();for(const x of (acept||[]))if(x&&x.de){const k=x.de.fecha+"|"+x.de.hora+"|"+(x.de.profe||x.profe);const o=vis.get(k);if(!o||String(x.fecha||"")+String(x.rid||"")>=String(o.fecha||"")+String(o.rid||""))vis.set(k,x)}acept=(acept||[]).filter(x=>!x||!x.de||vis.get(x.de.fecha+"|"+x.de.hora+"|"+(x.de.profe||x.profe))===x)}
@@ -2288,6 +2366,7 @@ function vSinRecibo(){
 function marcaMensajesNav(){
   const bx=$("#t-conflictos");if(bx){let k=0;try{k=S.ready&&(S.role==="dir"||S.role==="profe")?misConflictos().length:0}catch(_){}bx.textContent="Conflictos"+(k?` · ${k}`:"")}
   const bm=$("#t-mensajes");if(bm){const k=S.role==="profe"?nChatPendProfe():S.role==="dir"&&!S.pv?hilosDir().filter(h=>h.pend).length:0;bm.textContent="Mensajes"+(k?` · ${k}`:"")}
+  {const bd=$("#t-difusion");if(bd)bd.style.setProperty("display",S.ready&&difPuede()?"inline-block":"none","important")}
   const ba=$("#t-accal");if(ba){const k=S.ready&&(S.role==="profe"||esMos())?nSinEntrar():0;ba.textContent="Acceso alumnos"+(k?` · ${k}`:"")}
   const bc=$("#t-cambios");if(bc){const k=S.role==="profe"&&!S.pv?trasEntrantes().filter(x=>!x.r).length:0;bc.textContent="Cambios"+(k?` · ${k}`:"")}
   const b=$("#t-recibos");if(!b)return;const m=S.role==="dir"&&!S.pv?nMsgPend():0, r=S.role==="dir"&&!S.pv?sinReciboLista().length:0, al=S.role==="dir"&&!S.pv&&!esMos()?altasArgosLista().length:0, n=m+r+al;
@@ -5882,7 +5961,7 @@ function onLink(){
   if(S.esDir)arrancarDireccion(db);else arrancarCuenta(db,user);
 })();
 </script>
-<script src="gestion.js?v=30dic-v327"></script>
+<script src="gestion.js?v=30dic-v328"></script>
 
 
 </body></html>

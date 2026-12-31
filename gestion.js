@@ -1102,7 +1102,7 @@ function vEfectivoSem(mes,E){E=E||semanasEfectivo(mes);
   return `<table class="ft inf" style="min-width:0;width:100%"><thead><tr><th>Semana</th><th style="text-align:right">Cobrado en contado</th><th style="text-align:right">Ingresado en el cajero</th><th style="text-align:right">Pendiente de ingresar (acumulado)</th></tr></thead><tbody>
     ${E.sem.map(w=>`<tr><td style="white-space:nowrap">${fmtFecha(w.desde).slice(0,5)}${w.hasta!==w.desde?` – ${fmtFecha(w.hasta).slice(0,5)}`:""}</td><td style="text-align:right">${eur(w.cob)}</td><td style="text-align:right">${w.ing?eur(w.ing):"—"}${w.nIng>1?` <span class="note">(${w.nIng})</span>`:""}</td><td style="text-align:right;${Math.abs(w.acum)>0.5?"color:var(--warn);font-weight:600":""}">${eurS(w.acum)}</td></tr>`).join("")}
     <tr style="font-weight:700"><td>Total del mes</td><td style="text-align:right">${eur(E.cob)}</td><td style="text-align:right">${eur(E.ing)}</td><td style="text-align:right">${eurS(E.sinIng)}</td></tr></tbody></table>`}
-function vGastos(){
+function vGastos(){setTimeout(()=>{depRecolocar()},300);
   if(!gbVer())return `<div class="empty">Solo dirección.</div>`;gbEscuchar();nmEscuchar();cajaEscuchar();if(typeof preEscuchar==="function")try{preEscuchar()}catch(_){}if(NM.ok&&GB.ok&&!NM.enl){NM.enl=true;setTimeout(nmEnlazarPendientes,1500)}imEscuchar();if(IM.ok&&GB.ok)setTimeout(imEnlazar,2500);if(GB.inf)return vInforme();if(GB.rent)return vRentabilidad();if(GB.prev)return vPrevision();if(GB.res)return vResumen();if(GB.na)return vNoAct();
   const ms=mesesBanco();if(!GB.mes||!ms.includes(GB.mes)){const n=k=>Object.keys((GB.docs.find(d=>d.id===k)||{}).movs||{}).length;GB.mes=ms.find(k=>n(k)>=10)||ms[0]||""}const mes=GB.mes;
   const todos=movsTodos(),delMes=todos.filter(m=>m.mes===mes),cuentas=[...new Set(todos.map(m=>m.cuenta))].sort();
@@ -1366,8 +1366,16 @@ async function gbLeerArchivos(files){
     GB.imp={res}}catch(e){GB.imp={err:e.message||"No se ha podido leer el archivo."}}
   render();
 }
+/* 31/12/2026 (titular): el ingreso de efectivo hecho en el cajero el 31/12 llega con fecha valor de enero. Se declara como ingreso de diciembre:
+   los ingresos en el cajero van al mes de la FECHA DE OPERACIÓN (el día que se hizo), no al de la fecha valor. */
+const depMes=m=>(m.cat==="deposito"&&m.fo&&String(m.fo).slice(0,7)<String(m.fv).slice(0,7)?String(m.fo):String(m.fv)).slice(0,7);
+let depMovido=false;
+async function depRecolocar(){if(depMovido||S.role!=="dir"||esMos()||S.pv||!GB.ok)return;depMovido=true;
+  for(const d of GB.docs){for(const [id,m] of Object.entries(d.movs||{})){if(!m||m.anul||m.cat!=="deposito"||!m.fo)continue;const dest=String(m.fo).slice(0,7);if(dest>=d.id||dest<docDesde().slice(0,7))continue;
+    try{const ref=S.db.doc("banco/"+dest),sn=await ref.get(),nm={...m,movidoDe:d.id};if(sn.exists)await ref.update({["movs."+id]:nm});else await ref.set({mes:dest,movs:{[id]:nm}});
+      await S.db.doc("banco/"+d.id).update({["movs."+id+".anul"]:true,["movs."+id+".movidoA"]:dest});toast(`Ingreso en el cajero de ${eur(m.importe)} del ${fmtFecha(m.fo)} pasado a ${mesTxt(dest)}`)}catch(e){console.error(e)}}}}
 async function gbGuardarImp(){
-  const porMes={};for(const x of GB.imp.res)for(const m of x.nuevosL){const mes=m.fv.slice(0,7);(porMes[mes]=porMes[mes]||{})[m.id]={cuenta:m.cuenta,fo:m.fo,fv:m.fv,concepto:m.concepto,importe:m.importe,saldo:m.saldo,ref1:m.ref1,ref2:m.ref2,cat:m.cat,auto:m.auto,t:nowISO(),por:quienSoy()}}
+  const porMes={};for(const x of GB.imp.res)for(const m of x.nuevosL){const mes=depMes(m);(porMes[mes]=porMes[mes]||{})[m.id]={cuenta:m.cuenta,fo:m.fo,fv:m.fv,concepto:m.concepto,importe:m.importe,saldo:m.saldo,ref1:m.ref1,ref2:m.ref2,cat:m.cat,auto:m.auto,t:nowISO(),por:quienSoy()}}
   setStatus("Guardando…");let n=0;
   try{for(const [mes,movs] of Object.entries(porMes)){const d=S.db.doc("banco/"+mes),s=await d.get();
       if(s.exists){const up={};for(const [id,m] of Object.entries(movs))up["movs."+id]=m;await d.update(up)}else await d.set({mes,movs});n+=Object.keys(movs).length}

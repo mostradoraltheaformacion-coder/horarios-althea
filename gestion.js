@@ -2429,6 +2429,16 @@ function genNumerar(G){if(!(G.mes>="2027-01"))return 0;const C=contadores().alb,
    Llevan fecha del día 1 de su mes. Las horas extra que entren después de crearlos van en su recibo HX aparte o en el mes siguiente. */
 /* 30/12/2026 (titular): una familia paga todo el curso por adelantado: desde la ficha se crean de una vez los recibos de los meses
    que quedan (hasta el que se elija), cada uno con su número y fecha del día 1 de su mes. Solo la tarifa (las horas extra van aparte). */
+/* 31/12/2026 (titular): un recibo de la app pendiente (aún sin pagar ni facturar) se puede modificar: se escribe el importe nuevo y el motivo,
+   y se añade una línea de ajuste por la diferencia. Queda apuntado quién y cuándo (r.mod). Para cambios grandes: anularlo (×) y hacer otro. */
+async function recModificar(id,rid){const a=S.alumnos.get(id);if(!a)return;const r=(a.recibos||[]).find(x=>x&&x.id===rid);if(!r||r.origen!=="app"||r.estado!=="pendiente"){toast("Solo se pueden modificar los recibos de la app que siguen pendientes");return}
+  const v=prompt(`${r.numero} · ${r.concepto}\nImporte actual: ${eur(+r.importe||0)}\n\n¿Importe nuevo? (€)`,String(+r.importe||0).replace(".",","));if(v==null)return;
+  const nuevo=r2(parseFloat(String(v).replace(/\s/g,"").replace(",",".")));if(!isFinite(nuevo)||nuevo<0){toast("Importe no válido");return}const dif=r2(nuevo-(+r.importe||0));if(!dif){toast("Es el mismo importe");return}
+  const mot=(prompt(`Motivo del ${dif<0?"descuento":"recargo"} de ${eur(Math.abs(dif))} (sale en el recibo):`,dif<0?"Descuento":"Recargo")||"").trim();if(!mot)return;
+  const lineas=[...(Array.isArray(r.lineas)&&r.lineas.length?r.lineas:[{txt:r.concepto,imp:+r.importe||0}]),{txt:mot,imp:dif,aj:true}];
+  const recibos=a.recibos.map(x=>x===r?{...x,importe:nuevo,lineas,mod:[...(x.mod||[]),{t:nowISO(),por:quienSoy(),de:+r.importe||0,a:nuevo,mot}]}:x);
+  if(await save(id,{recibos})){a.recibos=recibos;toast(`${r.numero}: ${eur(nuevo)} (${mot})`);render()}}
+document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-act='recmod']");if(!t)return;e.preventDefault();recModificar(t.dataset.id,t.dataset.r)});
 async function recAdelantar(id){const a=S.alumnos.get(id);if(!a||!gtVer())return;const hoy=todayISO(),m0=hoy.slice(0,7)<"2027-01"?"2027-01":hoy.slice(0,7);
   const [yy,mm]=m0.split("-").map(Number),fin=`${mm>=9?yy+1:yy}-06`;
   const txt=prompt(`Recibos por adelantado de ${titulo(a.nombre)}.\n¿Hasta qué mes? (mm/aaaa)`,`${fin.slice(5)}/${fin.slice(0,4)}`);if(txt==null)return;

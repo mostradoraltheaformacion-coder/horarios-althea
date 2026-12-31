@@ -2860,7 +2860,10 @@ function rtDesglose(k,L){const ms=new Set(L.map(x=>x.mes)),l=movsTodos().filter(
 const PV_INI=20,PV_FIN=10;
 const mesAntPv=m=>sumaDias(m+"-01",-1).slice(0,7),mesSigPv=m=>sumaDias(m+"-28",5).slice(0,7);
 const diasMesPv=m=>+sumaDias(mesSigPv(m)+"-01",-1).slice(8,10);
-const prevKey=m=>(m.cat||"pend")+"|"+String(m.concepto||"").toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/\d+/g," ").replace(/[^A-Z ]/g," ").replace(/\b(COMPRA|TARJ|TRANSFERENCIA|ADEUDO|RECIBO|A|DE|LA|EL|SL|SA|SLU)\b/g," ").replace(/\s+/g," ").trim().split(" ").slice(0,3).join(" ");
+/* 31/12/2026 (titular): los dos cargos de la TGSS empiezan igual («SEGUROS SOCIALES TGSS…»). Si uno se clasificaba mal, el otro se quedaba
+   sin «pagado». La categoría de la previsión sale del propio concepto: «AUTONOMOS» = cuota de autónomo, «REGIMEN GENERAL» = empleadas. */
+const pvCatTgss=m=>{const c=String(m.concepto||"").toUpperCase();if(!/TGSS|SEGUROS SOCIALES/.test(c))return m.cat;return /AUTONOM/.test(c)?"ssaut":/REGIMEN GENERAL|R\.?\s*GENERAL/.test(c)?"ssemp":m.cat};
+const prevKey=m=>(pvCatTgss(m)||"pend")+"|"+String(m.concepto||"").toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/\d+/g," ").replace(/[^A-Z ]/g," ").replace(/\b(COMPRA|TARJ|TRANSFERENCIA|ADEUDO|RECIBO|A|DE|LA|EL|SL|SA|SLU)\b/g," ").replace(/\s+/g," ").trim().split(" ").slice(0,3).join(" ");
 function prevRecurrentes(){
   const hoy=todayISO();let m=hoy.slice(0,7);const meses=[];for(let i=0;i<4;i++){m=mesAntPv(m);meses.push(m)}
   /* los impuestos van aparte (trimestrales, ver vPrevision); aquí solo los demás gastos */
